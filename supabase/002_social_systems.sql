@@ -293,14 +293,14 @@ grant execute on function public.disband_party() to authenticated;
 create or replace function public.get_player_cards(p_user_ids uuid[])
 returns table(user_id uuid, character_name text, level integer)
 language sql stable security definer set search_path = public, auth
-as $
+as $$
   select c.user_id, c.character_name,
     greatest(1, least(50, coalesce((c.character_data->>'level')::integer, 1))) as level
   from public.characters c
   where auth.uid() is not null
     and c.user_id = any(coalesce(p_user_ids, array[]::uuid[]))
   limit 100;
-$;
+$$;
 grant execute on function public.get_player_cards(uuid[]) to authenticated;
 
 -- Enable realtime updates for messages if the table is not already published.
