@@ -1,5 +1,5 @@
 const STORAGE_KEY = "aincore_prototype_character_v1";
-const SUPABASE_URL = "https://vrhcyewnowvrujxmvnmw.supabaseClient.co";
+const SUPABASE_URL = "https://vrhcyewnowvrujxmvnmw.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OY2Q0g-wF6I1Di2ybrobtw_ccxvUEap";
 const supabaseClient = window.supabase && typeof window.supabase.createClient === "function"
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
