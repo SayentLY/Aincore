@@ -49,6 +49,7 @@ function createFreshCharacter(name) {
     weaponClass: null,
     equippedWeapon: null,
     inventory: [],
+    party: null,
     createdAt: new Date().toISOString()
   };
 }
@@ -65,6 +66,15 @@ function normalizeCharacter(saved) {
   normalized.statPoints = Number.isInteger(saved.statPoints) && saved.statPoints >= 0 ? saved.statPoints : 0;
   normalized.stats = { ...fresh.stats, ...(saved.stats || {}) };
   normalized.inventory = Array.isArray(saved.inventory) ? saved.inventory.map(normalizeItem).filter(Boolean) : [];
+  normalized.party = saved.party && Array.isArray(saved.party.members) ? {
+    id: typeof saved.party.id === "string" ? saved.party.id : createItemId(),
+    leaderId: typeof saved.party.leaderId === "string" ? saved.party.leaderId : null,
+    members: saved.party.members.filter(member => member && typeof member.id === "string" && typeof member.name === "string").map(member => ({
+      id: member.id, name: member.name.slice(0, 20),
+      level: Number.isInteger(member.level) && member.level > 0 ? Math.min(member.level, MAX_LEVEL) : 1
+    }))
+  } : null;
+  if (normalized.party && !normalized.party.members.some(member => member.id === normalized.party.leaderId)) normalized.party = null;
   normalized.equippedWeapon = saved.equippedWeapon && typeof saved.equippedWeapon === "object" ? saved.equippedWeapon : null;
   normalized.weaponClass = WEAPON_CLASSES.includes(saved.weaponClass) ? saved.weaponClass : null;
   return normalized;
@@ -200,6 +210,19 @@ function renderView(view) {
       </div>`;
   }).join("");
 
+  const party = character.party;
+  const partyMembers = party ? party.members.map(member => {
+    const isLeader = member.id === party.leaderId;
+    const isSelf = member.id === "self";
+    return `
+      <div class="party-member">
+        <div class="party-member-copy"><strong>${escapeHtml(member.name)}</strong><small>Уровень ${member.level}${isLeader ? " · Лидер" : ""}${isSelf ? " · Вы" : ""}</small></div>
+        <div class="party-member-actions">
+          ${!isLeader && party.leaderId === "self" ? `<button class="small-btn" data-party-leader="${escapeHtml(member.id)}">Передать лидерство</button>` : ""}
+          ${!isSelf && party.leaderId === "self" ? `<button class="small-btn danger-btn" data-party-remove="${escapeHtml(member.id)}">Исключить</button>` : ""}
+        </div>
+      </div>`;
+  }).join("") : "";
   const views = {
     overview: `
       <h3 class="content-title">Добро пожаловать, ${safeName}</h3>
@@ -228,6 +251,26 @@ function renderView(view) {
       <div class="weapon-class-list">${weaponClassCards}</div>
       <p class="notice" style="margin-top:16px">${character.weaponClass ? "Специализация выбрана. Система смены класса будет добавлена после определения её правил и времени ожидания." : "Пока можно выбрать начальную специализацию. Повторная смена класса ещё не подключена."}</p>
       <div class="rarity-panel"><small>Шкала редкости оружия</small><div class="rarity-list">${RARITIES.map((rarity, index) => `<span class="rarity-tier rarity-${rarity.toLowerCase()}">${rarity}</span>`).join("")}</div></div>
+    `,
+    party: `
+      <h3 class="content-title">Отряд</h3>
+      <p class="content-subtitle">Создание отряда и управление его составом.</p>
+      ${party ? `
+        <div class="party-summary"><strong>Отряд создан</strong><span>${party.members.length} участник(ов)</span></div>
+        <div class="party-member-list">${partyMembers}</div>
+        ${party.leaderId === "self" ? `
+          <div class="party-test">
+            <strong>Добавить участника для тестирования</strong>
+            <span>Это локальная имитация состава отряда. Другие реальные игроки пока не подключены.</span>
+            <div class="party-add-row"><input id="partyMemberName" class="text-field" maxlength="20" placeholder="Имя тестового игрока"><button class="small-btn" data-party-add>Добавить</button></div>
+          </div>
+          <button class="small-btn danger-btn party-leave" data-party-disband>Распустить отряд</button>
+        ` : `<button class="small-btn party-leave" data-party-leave>Покинуть отряд</button>`}
+      ` : `
+        <div class="empty-state"><strong>Ты пока не состоишь в отряде</strong><p>Создай отряд, чтобы подготовиться к совместным рейдам.</p></div>
+        <button class="btn party-create" data-party-create>Создать отряд</button>
+      `}
+      <p class="notice party-notice">Пока это локальный прототип: состав отряда сохраняется только в этом браузере. Приглашения, принятие заявок и синхронизация между игроками появятся после подключения игрового сервера. Размер отряда пока не ограничен, поскольку правило ещё не определено.</p>
     `,
     skills: `
       <h3 class="content-title">Навыки</h3>
@@ -359,6 +402,18 @@ document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
   button.addEventListener("click", () => renderView(button.dataset.view));
 });
 document.getElementById("viewContent").addEventListener("click", event => {
+  const partyCreate = event.target.closest("[data-party-create]");
+  if (partyCreate) return createParty();
+  const partyAdd = event.target.closest("[data-party-add]");
+  if (partyAdd) return addPartyTestMember();
+  const partyRemove = event.target.closest("[data-party-remove]");
+  if (partyRemove) return removePartyMember(partyRemove.dataset.partyRemove);
+  const partyLeader = event.target.closest("[data-party-leader]");
+  if (partyLeader) return transferPartyLeadership(partyLeader.dataset.partyLeader);
+  const partyLeave = event.target.closest("[data-party-leave]");
+  if (partyLeave) return leaveParty();
+  const partyDisband = event.target.closest("[data-party-disband]");
+  if (partyDisband) return disbandParty();
   const lootWeaponButton = event.target.closest("[data-loot-weapon]");
   if (lootWeaponButton) return addTestWeapon();
   const lootMiscButton = event.target.closest("[data-loot-misc]");
@@ -372,6 +427,53 @@ document.getElementById("viewContent").addEventListener("click", event => {
   const classButton = event.target.closest("[data-weapon-class]");
   if (classButton) chooseWeaponClass(classButton.dataset.weaponClass);
 });
+
+function createParty() {
+  if (character.party) return;
+  character.party = { id: createItemId(), leaderId: "self", members: [{ id: "self", name: character.name, level: character.level }] };
+  saveCharacter();
+  renderView("party");
+}
+
+function addPartyTestMember() {
+  if (!character.party || character.party.leaderId !== "self") return;
+  const input = document.getElementById("partyMemberName");
+  const name = input ? input.value.trim() : "";
+  if (name.length < 2) return;
+  if (character.party.members.some(member => member.name.toLowerCase() === name.toLowerCase())) return;
+  character.party.members.push({ id: createItemId(), name, level: 1 });
+  saveCharacter();
+  renderView("party");
+}
+
+function removePartyMember(memberId) {
+  if (!character.party || character.party.leaderId !== "self" || memberId === "self") return;
+  character.party.members = character.party.members.filter(member => member.id !== memberId);
+  saveCharacter();
+  renderView("party");
+}
+
+function transferPartyLeadership(memberId) {
+  if (!character.party || character.party.leaderId !== "self" || !character.party.members.some(member => member.id === memberId)) return;
+  character.party.leaderId = memberId;
+  saveCharacter();
+  renderView("party");
+}
+
+function leaveParty() {
+  if (!character.party || character.party.leaderId === "self") return;
+  character.party.members = character.party.members.filter(member => member.id !== "self");
+  character.party = null;
+  saveCharacter();
+  renderView("party");
+}
+
+function disbandParty() {
+  if (!character.party || character.party.leaderId !== "self") return;
+  character.party = null;
+  saveCharacter();
+  renderView("party");
+}
 
 if (character) {
   saveCharacter();
