@@ -97,7 +97,31 @@
     </section>
   </main>
 
+
+    <div id="bootDiagnostic" class="hint" role="status" style="margin-top:12px">Проверка запуска игры…</div>
+    <script>
+      (() => {
+        const status = document.getElementById("bootDiagnostic");
+        const setStatus = (message) => { if (status) status.textContent = message; };
+        window.__aincoreSetDiagnostic = setStatus;
+        window.addEventListener("error", (event) => {
+          setStatus("Ошибка JavaScript: " + (event.message || "неизвестная ошибка") + ". Сообщи разработчику.");
+        });
+        window.addEventListener("unhandledrejection", (event) => {
+          const reason = event.reason;
+          setStatus("Ошибка выполнения: " + (reason && reason.message ? reason.message : String(reason)) + ".");
+        });
+        document.getElementById("registerButton").addEventListener("click", () => {
+          if (!window.__aincoreAppReady) setStatus("Нажатие работает. Но основной скрипт игры не запустился.");
+          else setStatus("Нажатие зарегистрировано. Проверяется авторизация…");
+        }, true);
+        document.getElementById("authForm").addEventListener("submit", () => {
+          if (!window.__aincoreAppReady) setStatus("Нажатие работает. Но основной скрипт игры не запустился.");
+          else setStatus("Нажатие зарегистрировано. Проверяется вход…");
+        }, true);
+      })();
+    </script>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script defer src="js/app.js?v=3"></script>
+    <script defer src="js/app.js?v=4"></script>
 </body>
 </html>
