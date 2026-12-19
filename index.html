@@ -8,6 +8,20 @@
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <section id="authScreen" class="screen auth-screen">
+    <div class="auth-panel panel">
+      <div class="eyebrow">Aincore account</div><h1 class="auth-title">AINCORE</h1>
+      <p class="page-description">Войди в аккаунт или зарегистрируйся, чтобы создать персонажа.</p>
+      <form id="authForm">
+        <label class="field-label" for="authEmail">Электронная почта</label>
+        <input id="authEmail" class="text-field" type="email" autocomplete="email" required placeholder="name@example.com">
+        <label class="field-label auth-password-label" for="authPassword">Пароль</label>
+        <input id="authPassword" class="text-field" type="password" autocomplete="current-password" minlength="6" required placeholder="Минимум 6 символов">
+        <div id="authError" class="error" role="alert"></div>
+        <div class="auth-actions"><button class="btn" type="submit">Войти</button><button class="btn secondary" type="button" id="registerButton">Создать аккаунт</button></div>
+      </form><p class="hint">Для регистрации используй действующую почту. Если подтверждение почты включено, Supabase пришлёт письмо.</p>
+    </div>
+  </section>
   <header class="topbar">
     <div class="brand">AINCORE</div>
     <div class="top-note">A world beyond the clouds</div>
@@ -73,7 +87,7 @@
               <button class="nav-btn" data-view="skills">Навыки</button>
             </nav>
             <div class="side-divider"></div>
-            <button id="mainMenuButton" class="nav-btn">← Главное меню</button>
+            <button id="logoutButton" class="nav-btn">Выйти из аккаунта</button>
           </aside>
           <section class="panel content-panel" aria-live="polite">
             <div id="viewContent"></div>
@@ -83,6 +97,7 @@
     </section>
   </main>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/app.js" defer></script>
 </body>
 </html>
