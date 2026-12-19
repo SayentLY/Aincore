@@ -97,7 +97,37 @@
     </section>
   </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="js/app.js" defer></script>
+    <script>
+      (function () {
+        function showLoadError() {
+          const message = document.getElementById("authError");
+          if (message) message.textContent = "Не удалось загрузить библиотеку авторизации. Обнови страницу или попробуй позже.";
+        }
+        function startApp() {
+          const app = document.createElement("script");
+          app.src = "js/app.js?v=2";
+          app.onerror = showLoadError;
+          document.body.appendChild(app);
+        }
+        function loadFallback() {
+          const fallback = document.createElement("script");
+          fallback.src = "https://unpkg.com/@supabase/supabase-js@2";
+          fallback.onload = function () {
+            if (window.supabase && window.supabase.createClient) startApp();
+            else showLoadError();
+          };
+          fallback.onerror = showLoadError;
+          document.head.appendChild(fallback);
+        }
+        const sdk = document.createElement("script");
+        sdk.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+        sdk.onload = function () {
+          if (window.supabase && window.supabase.createClient) startApp();
+          else loadFallback();
+        };
+        sdk.onerror = loadFallback;
+        document.head.appendChild(sdk);
+      })();
+    </script>
 </body>
 </html>
