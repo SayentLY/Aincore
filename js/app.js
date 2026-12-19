@@ -1,124 +1,240 @@
 const STORAGE_KEY = "aincore_prototype_character_v1";
-    const screens = {
-      home: document.getElementById("homeScreen"),
-      create: document.getElementById("createScreen"),
-      game: document.getElementById("gameScreen")
-    };
 
-    let character = loadCharacter();
+const STAT_DEFINITIONS = [
+  { id: "health", name: "Здоровье", description: "Увеличивает запас здоровья." },
+  { id: "strength", name: "Сила", description: "Увеличивает наносимый урон." },
+  { id: "agility", name: "Ловкость", description: "Повышает шанс уклонения." },
+  { id: "accuracy", name: "Точность", description: "Повышает шанс попадания." },
+  { id: "defense", name: "Защита", description: "Снижает получаемый урон." },
+  { id: "critical", name: "Крит", description: "Повышает шанс критического удара." },
+  { id: "piercing", name: "Пронзание", description: "Повышает шанс игнорировать броню противника." }
+];
 
-    function loadCharacter() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed.name === "string") return parsed;
-      } catch (error) {
-        console.warn("Could not load local character save.", error);
-      }
-      return null;
-    }
+const WEAPON_CLASSES = [
+  "Двуручный меч",
+  "Рапира",
+  "Катана",
+  "Молот",
+  "Одноручный меч",
+  "Копьё"
+];
 
-    function showScreen(name) {
-      Object.entries(screens).forEach(([key, element]) => {
-        element.classList.toggle("hidden", key !== name);
-      });
-    }
+const RARITIES = ["E", "D", "C", "B", "A", "S", "SSS"];
 
-    function startCreation() {
-      document.getElementById("characterName").value = "";
-      document.getElementById("createError").textContent = "";
-      showScreen("create");
-      document.getElementById("characterName").focus();
-    }
+const screens = {
+  home: document.getElementById("homeScreen"),
+  create: document.getElementById("createScreen"),
+  game: document.getElementById("gameScreen")
+};
 
-    function createCharacter() {
-      const input = document.getElementById("characterName");
-      const name = input.value.trim();
-      const error = document.getElementById("createError");
+let character = loadCharacter();
+let currentView = "overview";
 
-      if (name.length < 2) {
-        error.textContent = "Имя должно содержать минимум 2 символа.";
-        input.focus();
-        return;
-      }
+function createFreshCharacter(name) {
+  const stats = {};
+  STAT_DEFINITIONS.forEach(stat => { stats[stat.id] = 1; });
 
-      character = { name, level: 1, createdAt: new Date().toISOString() };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(character));
-      } catch (storageError) {
-        console.warn("Local save is unavailable.", storageError);
-      }
-      openGame("overview");
-    }
+  return {
+    name,
+    level: 1,
+    experience: 0,
+    statPoints: 0,
+    stats,
+    weaponClass: null,
+    equippedWeapon: null,
+    inventory: [],
+    createdAt: new Date().toISOString()
+  };
+}
 
-    function openGame(view) {
-      if (!character) return startCreation();
-      document.getElementById("sidebarName").textContent = character.name;
-      showScreen("game");
-      renderView(view || "overview");
-    }
+function normalizeCharacter(saved) {
+  if (!saved || typeof saved.name !== "string") return null;
 
-    function renderView(view) {
-      const content = document.getElementById("viewContent");
-      const views = {
-        overview: `
-          <h3 class="content-title">Добро пожаловать, ${escapeHtml(character.name)}</h3>
-          <p class="content-subtitle">Твоё путешествие по парящему замку начинается.</p>
-          <div class="world-banner"><div><strong>AINCORE</strong><span>Мир над облаками</span></div></div>
-          <div class="info-grid">
-            <div class="info-card"><small>Уровень персонажа</small><strong>1</strong></div>
-            <div class="info-card"><small>Максимальный уровень</small><strong>50</strong></div>
-          </div>
-          <p class="notice" style="margin-top:16px">Это тестовая версия интерфейса. Сражения, перемещение, задания, предметы и сетевые функции ещё не реализованы.</p>
-        `,
-        character: `
-          <h3 class="content-title">Персонаж</h3>
-          <p class="content-subtitle">Основная информация о твоём герое.</p>
-          <div class="info-grid">
-            <div class="info-card"><small>Имя</small><strong>${escapeHtml(character.name)}</strong></div>
-            <div class="info-card"><small>Уровень</small><strong>1</strong></div>
-            <div class="info-card"><small>Очки характеристик</small><strong>Будут настроены</strong></div>
-            <div class="info-card"><small>Опыт</small><strong>Система ещё не подключена</strong></div>
-          </div>
-          <p class="notice" style="margin-top:16px">Характеристики будут фиксированными по набору. Игрок сможет самостоятельно распределять очки развития — конкретные названия и формулы добавим по утверждённой спецификации.</p>
-        `,
-        weapon: `
-          <h3 class="content-title">Класс оружия</h3>
-          <p class="content-subtitle">Специализация персонажа.</p>
-          <div class="notice">Персонаж пока не выбрал класс оружия. Список классов и правила смены специализации будут добавлены после утверждения точного перечня.</div>
-        `,
-        skills: `
-          <h3 class="content-title">Навыки</h3>
-          <p class="content-subtitle">Система навыков и Sword Skills.</p>
-          <div class="notice">Навыки будут открываться через развитие соответствующего класса оружия. Здесь появятся уровни мастерства и доступные умения.</div>
-        `
-      };
+  const fresh = createFreshCharacter(saved.name);
+  const normalized = { ...fresh, ...saved };
+  normalized.level = Number.isInteger(saved.level) && saved.level > 0 ? saved.level : 1;
+  normalized.experience = Number.isFinite(saved.experience) ? saved.experience : 0;
+  normalized.statPoints = Number.isInteger(saved.statPoints) && saved.statPoints >= 0 ? saved.statPoints : 0;
+  normalized.stats = { ...fresh.stats, ...(saved.stats || {}) };
+  normalized.inventory = Array.isArray(saved.inventory) ? saved.inventory : [];
+  normalized.equippedWeapon = saved.equippedWeapon || null;
+  normalized.weaponClass = WEAPON_CLASSES.includes(saved.weaponClass) ? saved.weaponClass : null;
+  return normalized;
+}
 
-      content.innerHTML = views[view] || views.overview;
-      document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
-        button.classList.toggle("active", button.dataset.view === view);
-      });
-    }
+function loadCharacter() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? normalizeCharacter(JSON.parse(raw)) : null;
+  } catch (error) {
+    console.warn("Could not load local character save.", error);
+    return null;
+  }
+}
 
-    function escapeHtml(value) {
-      return String(value).replace(/[&<>"']/g, char => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[char]));
-    }
+function saveCharacter() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(character));
+  } catch (error) {
+    console.warn("Local save is unavailable.", error);
+  }
+}
 
-    document.getElementById("newGameButton").addEventListener("click", startCreation);
-    document.getElementById("continueButton").addEventListener("click", () => openGame("overview"));
-    document.getElementById("createCharacterButton").addEventListener("click", createCharacter);
-    document.getElementById("backHomeButton").addEventListener("click", () => showScreen("home"));
-    document.getElementById("mainMenuButton").addEventListener("click", () => showScreen("home"));
-    document.getElementById("characterName").addEventListener("keydown", event => {
-      if (event.key === "Enter") createCharacter();
-    });
-    document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
-      button.addEventListener("click", () => renderView(button.dataset.view));
-    });
+function showScreen(name) {
+  Object.entries(screens).forEach(([key, element]) => {
+    element.classList.toggle("hidden", key !== name);
+  });
+}
 
-    if (character) {
-      document.getElementById("continueButton").disabled = false;
-    }
+function startCreation() {
+  document.getElementById("characterName").value = "";
+  document.getElementById("createError").textContent = "";
+  showScreen("create");
+  document.getElementById("characterName").focus();
+}
+
+function createCharacter() {
+  const input = document.getElementById("characterName");
+  const name = input.value.trim();
+  const error = document.getElementById("createError");
+
+  if (name.length < 2) {
+    error.textContent = "Имя должно содержать минимум 2 символа.";
+    input.focus();
+    return;
+  }
+
+  character = createFreshCharacter(name);
+  saveCharacter();
+  openGame("overview");
+}
+
+function openGame(view) {
+  if (!character) return startCreation();
+  document.getElementById("sidebarName").textContent = character.name;
+  document.getElementById("sidebarLevel").textContent = `Уровень ${character.level}`;
+  showScreen("game");
+  renderView(view || "overview");
+}
+
+function renderView(view) {
+  currentView = view;
+  const content = document.getElementById("viewContent");
+  const safeName = escapeHtml(character.name);
+  const statRows = STAT_DEFINITIONS.map(stat => `
+    <div class="stat-row">
+      <div class="stat-copy">
+        <strong>${stat.name}</strong>
+        <small>${stat.description}</small>
+      </div>
+      <div class="stat-value">${character.stats[stat.id] || 1}</div>
+      <button class="small-btn" data-add-stat="${stat.id}" ${character.statPoints < 1 ? "disabled" : ""} aria-label="Повысить характеристику ${stat.name}">+</button>
+    </div>
+  `).join("");
+
+  const weaponClassCards = WEAPON_CLASSES.map(name => {
+    const selected = character.weaponClass === name;
+    return `
+      <div class="weapon-class-card ${selected ? "selected" : ""}">
+        <div><strong>${name}</strong><small>${selected ? "Текущая специализация" : "Класс оружия"}</small></div>
+        <button class="small-btn class-select-btn" data-weapon-class="${escapeHtml(name)}" ${selected || character.weaponClass ? "disabled" : ""}>${selected ? "Выбрано" : "Выбрать"}</button>
+      </div>
+    `;
+  }).join("");
+
+  const views = {
+    overview: `
+      <h3 class="content-title">Добро пожаловать, ${safeName}</h3>
+      <p class="content-subtitle">Твоё путешествие по парящему замку начинается.</p>
+      <div class="world-banner"><div><strong>AINCORE</strong><span>Мир над облаками</span></div></div>
+      <div class="info-grid">
+        <div class="info-card"><small>Уровень персонажа</small><strong>${character.level}</strong></div>
+        <div class="info-card"><small>Очки характеристик</small><strong>${character.statPoints}</strong></div>
+        <div class="info-card"><small>Класс оружия</small><strong>${character.weaponClass || "Не выбран"}</strong></div>
+        <div class="info-card"><small>Экипированное оружие</small><strong>${character.equippedWeapon ? escapeHtml(character.equippedWeapon.name) : "Нет"}</strong></div>
+      </div>
+      <p class="notice" style="margin-top:16px">Это ранняя браузерная сборка. Персонаж и его базовые данные сохраняются в браузере на этом устройстве. Сетевое сохранение и многопользовательский режим пока не подключены.</p>
+    `,
+    character: `
+      <h3 class="content-title">Персонаж</h3>
+      <p class="content-subtitle">Уровень ${character.level} · Свободные очки характеристик: <strong>${character.statPoints}</strong></p>
+      <div class="stat-list">${statRows}</div>
+      <p class="notice" style="margin-top:16px">При каждом повышении уровня все семь характеристик автоматически увеличиваются на 1 уровень. Дополнительно игрок получает 3 очка для свободного распределения. Формулы влияния характеристик на бой будут добавлены отдельно.</p>
+    `,
+    weapon: `
+      <h3 class="content-title">Специализация оружия</h3>
+      <p class="content-subtitle">Выбери один класс оружия. У каждого класса будет собственный стиль боя и набор Sword Skills.</p>
+      <div class="weapon-class-list">${weaponClassCards}</div>
+      <p class="notice" style="margin-top:16px">${character.weaponClass ? "Специализация выбрана. Система смены класса будет добавлена после определения её правил и времени ожидания." : "Пока можно выбрать начальную специализацию. Повторная смена класса ещё не подключена."}</p>
+      <div class="rarity-panel"><small>Шкала редкости оружия</small><div class="rarity-list">${RARITIES.map((rarity, index) => `<span class="rarity-tier rarity-${rarity.toLowerCase()}">${rarity}</span>`).join("")}</div></div>
+    `,
+    skills: `
+      <h3 class="content-title">Навыки</h3>
+      <p class="content-subtitle">Навыки персонажа и Sword Skills выбранного класса.</p>
+      <div class="empty-state">
+        <strong>${character.weaponClass ? character.weaponClass : "Класс оружия не выбран"}</strong>
+        <p>${character.weaponClass ? "Набор Sword Skills этого класса будет отображаться здесь. Навыки будут открываться по мере развития мастерства." : "Сначала выбери специализацию оружия. После этого здесь появятся связанные с ней навыки."}</p>
+      </div>
+    `,
+    inventory: `
+      <h3 class="content-title">Инвентарь</h3>
+      <p class="content-subtitle">Предметы персонажа и экипировка.</p>
+      <div class="equipment-slot">
+        <div><small>Экипированное оружие</small><strong>${character.equippedWeapon ? escapeHtml(character.equippedWeapon.name) : "Пусто"}</strong></div>
+        <span class="slot-mark">1 / 1</span>
+      </div>
+      <div class="inventory-heading"><strong>Предметы</strong><span>${character.inventory.length} предметов</span></div>
+      ${character.inventory.length ? character.inventory.map(item => `<div class="inventory-item"><strong>${escapeHtml(item.name || "Предмет")}</strong><small>${escapeHtml(item.rarity || "E")}</small></div>`).join("") : '<div class="empty-state"><strong>Инвентарь пуст</strong><p>Найденные и полученные предметы будут появляться здесь. Во время боя менять экипированное оружие будет нельзя.</p></div>'}
+    `
+  };
+
+  content.innerHTML = views[view] || views.overview;
+  document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
+    button.classList.toggle("active", button.dataset.view === view);
+  });
+}
+
+function allocateStat(statId) {
+  if (!STAT_DEFINITIONS.some(stat => stat.id === statId) || character.statPoints < 1) return;
+  character.stats[statId] = (character.stats[statId] || 1) + 1;
+  character.statPoints -= 1;
+  saveCharacter();
+  renderView("character");
+}
+
+function chooseWeaponClass(className) {
+  if (!WEAPON_CLASSES.includes(className) || character.weaponClass) return;
+  character.weaponClass = className;
+  saveCharacter();
+  renderView("weapon");
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[char]));
+}
+
+document.getElementById("newGameButton").addEventListener("click", startCreation);
+document.getElementById("continueButton").addEventListener("click", () => openGame("overview"));
+document.getElementById("createCharacterButton").addEventListener("click", createCharacter);
+document.getElementById("backHomeButton").addEventListener("click", () => showScreen("home"));
+document.getElementById("mainMenuButton").addEventListener("click", () => showScreen("home"));
+document.getElementById("characterName").addEventListener("keydown", event => {
+  if (event.key === "Enter") createCharacter();
+});
+document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
+  button.addEventListener("click", () => renderView(button.dataset.view));
+});
+document.getElementById("viewContent").addEventListener("click", event => {
+  const statButton = event.target.closest("[data-add-stat]");
+  if (statButton) return allocateStat(statButton.dataset.addStat);
+  const classButton = event.target.closest("[data-weapon-class]");
+  if (classButton) chooseWeaponClass(classButton.dataset.weaponClass);
+});
+
+if (character) {
+  saveCharacter();
+  document.getElementById("continueButton").disabled = false;
+  document.getElementById("continueButton").textContent = "Продолжить";
+}
