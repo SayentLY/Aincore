@@ -1,7 +1,7 @@
 const STORAGE_KEY = "aincore_prototype_character_v1";
-const SUPABASE_URL = "https://vrhcyewnowvrujxmvnmw.supabase.co";
+const SUPABASE_URL = "https://vrhcyewnowvrujxmvnmw.supabaseClient.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OY2Q0g-wF6I1Di2ybrobtw_ccxvUEap";
-const supabase = window.supabase && typeof window.supabase.createClient === "function"
+const supabaseClient = window.supabase && typeof window.supabase.createClient === "function"
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
   : null;
 let currentUser = null;
@@ -141,7 +141,7 @@ function saveCharacter() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     const snapshot = JSON.parse(JSON.stringify(character));
-    const { error: cloudError } = await supabase.from("characters").upsert({
+    const { error: cloudError } = await supabaseClient.from("characters").upsert({
       user_id: currentUser.id, character_name: snapshot.name, character_data: snapshot
     }, { onConflict: "user_id" });
     if (cloudError) console.error("Cloud save failed:", cloudError.message);
@@ -174,7 +174,7 @@ async function createCharacter() {
 
   if (!currentUser) return;
   character = createFreshCharacter(name);
-  const { error: createError } = await supabase.from("characters").insert({ user_id: currentUser.id, character_name: name, character_data: character });
+  const { error: createError } = await supabaseClient.from("characters").insert({ user_id: currentUser.id, character_name: name, character_data: character });
   if (createError) {
     character = null;
     error.textContent = createError.code === "23505" ? "У этого аккаунта уже есть персонаж." : "Не удалось создать персонажа. Попробуй ещё раз.";
@@ -510,7 +510,7 @@ document.getElementById("newGameButton").addEventListener("click", startCreation
 document.getElementById("continueButton").addEventListener("click", () => openGame("overview"));
 document.getElementById("createCharacterButton").addEventListener("click", createCharacter);
 document.getElementById("backHomeButton").addEventListener("click", () => showScreen("home"));
-document.getElementById("logoutButton").addEventListener("click", async () => { await supabase.auth.signOut(); currentUser = null; character = null; showScreen("auth"); });
+document.getElementById("logoutButton").addEventListener("click", async () => { await supabaseClient.auth.signOut(); currentUser = null; character = null; showScreen("auth"); });
 document.getElementById("characterName").addEventListener("keydown", event => {
   if (event.key === "Enter") createCharacter();
 });
@@ -703,7 +703,7 @@ function disbandParty() {
 }
 
 async function loadCloudCharacter() {
-  const { data, error } = await supabase.from("characters").select("character_name, character_data").eq("user_id", currentUser.id).maybeSingle();
+  const { data, error } = await supabaseClient.from("characters").select("character_name, character_data").eq("user_id", currentUser.id).maybeSingle();
   if (error) { document.getElementById("authError").textContent = "Не удалось загрузить персонажа. Обнови страницу."; console.error(error); return; }
   if (data && data.character_data) {
     character = normalizeCharacter(data.character_data);
@@ -714,7 +714,7 @@ async function loadCloudCharacter() {
 }
 async function handleAuth(mode) {
   if (authBusy) return;
-  if (!supabase) { document.getElementById("authError").textContent = "Не загрузилась библиотека авторизации. Проверь подключение к интернету и обнови страницу."; return; }
+  if (!supabaseClient) { document.getElementById("authError").textContent = "Не загрузилась библиотека авторизации. Проверь подключение к интернету и обнови страницу."; return; }
   const email = document.getElementById("authEmail").value.trim();
   const password = document.getElementById("authPassword").value;
   const message = document.getElementById("authError");
@@ -724,7 +724,7 @@ async function handleAuth(mode) {
   const buttons = document.querySelectorAll("#authForm button, #registerButton");
   buttons.forEach(button => { button.disabled = true; });
   try {
-    const result = mode === "register" ? await supabase.auth.signUp({ email, password }) : await supabase.auth.signInWithPassword({ email, password });
+    const result = mode === "register" ? await supabaseClient.auth.signUp({ email, password }) : await supabaseClient.auth.signInWithPassword({ email, password });
     if (result.error) throw result.error;
     if (mode === "register" && !result.data.session) { message.textContent = "Аккаунт создан. Проверь почту и подтверди адрес, затем войди."; return; }
     currentUser = result.data.user;
@@ -736,14 +736,14 @@ document.getElementById("authForm").addEventListener("submit", event => { event.
 document.getElementById("registerButton").addEventListener("click", () => handleAuth("register"));
 async function initializeAuth() {
   showScreen("auth");
-  if (!supabase) {
+  if (!supabaseClient) {
     document.getElementById("authError").textContent = "Не удалось подключить Supabase. Обнови страницу; если ошибка повторится, сообщи об этом разработчику.";
     return;
   }
-  const { data, error } = await supabase.auth.getSession();
+  const { data, error } = await supabaseClient.auth.getSession();
   if (error) { document.getElementById("authError").textContent = error.message; return; }
   if (data.session) { currentUser = data.session.user; await loadCloudCharacter(); }
-  supabase.auth.onAuthStateChange((event, session) => {
+  supabaseClient.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_OUT") { currentUser = null; character = null; showScreen("auth"); }
   });
 }
