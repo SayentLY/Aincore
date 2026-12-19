@@ -35,6 +35,7 @@ const screens = {
 
 let character = loadCharacter();
 let currentView = "overview";
+let currentChatChannel = "general";
 
 function createFreshCharacter(name) {
   const stats = {};
@@ -52,6 +53,7 @@ function createFreshCharacter(name) {
     party: null,
     friends: [],
     friendRequests: [],
+    chatMessages: [],
     createdAt: new Date().toISOString()
   };
 }
@@ -79,6 +81,7 @@ function normalizeCharacter(saved) {
   if (normalized.party && !normalized.party.members.some(member => member.id === normalized.party.leaderId)) normalized.party = null;
   normalized.friends = Array.isArray(saved.friends) ? saved.friends.filter(friend => friend && typeof friend.id === "string" && typeof friend.name === "string").map(friend => ({ id: friend.id, name: friend.name.slice(0, 20), level: Number.isInteger(friend.level) && friend.level > 0 ? Math.min(friend.level, MAX_LEVEL) : 1 })) : [];
   normalized.friendRequests = Array.isArray(saved.friendRequests) ? saved.friendRequests.filter(request => request && typeof request.id === "string" && typeof request.name === "string" && ["incoming", "outgoing"].includes(request.status)).map(request => ({ id: request.id, name: request.name.slice(0, 20), level: Number.isInteger(request.level) && request.level > 0 ? Math.min(request.level, MAX_LEVEL) : 1, status: request.status })) : [];
+  normalized.chatMessages = Array.isArray(saved.chatMessages) ? saved.chatMessages.filter(message => message && typeof message.id === "string" && ["general", "party"].includes(message.channel) && typeof message.sender === "string" && typeof message.text === "string" && typeof message.createdAt === "string").slice(-100).map(message => ({ id: message.id, channel: message.channel, sender: message.sender.slice(0, 20), text: message.text.slice(0, 500), createdAt: message.createdAt, isOwn: Boolean(message.isOwn), isSystem: Boolean(message.isSystem) })) : [];
   normalized.equippedWeapon = saved.equippedWeapon && typeof saved.equippedWeapon === "object" ? saved.equippedWeapon : null;
   normalized.weaponClass = WEAPON_CLASSES.includes(saved.weaponClass) ? saved.weaponClass : null;
   return normalized;
@@ -242,6 +245,15 @@ function renderView(view) {
         <button class="small-btn danger-btn" data-friend-remove="${escapeHtml(friend.id)}">Удалить</button>
       </div>
     </div>`).join("");
+  const chatMessages = character.chatMessages.filter(message => message.channel === currentChatChannel).map(message => {
+    const time = new Date(message.createdAt);
+    const timeLabel = Number.isNaN(time.getTime()) ? "" : time.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    return `
+      <div class="chat-message ${message.isOwn ? "own" : ""} ${message.isSystem ? "system" : ""}">
+        <div class="chat-message-meta"><strong>${escapeHtml(message.sender)}</strong><time>${escapeHtml(timeLabel)}</time></div>
+        <p>${escapeHtml(message.text)}</p>
+      </div>`;
+  }).join("");
   const requestCards = character.friendRequests.map(request => `
     <div class="friend-card">
       <div class="party-member-copy"><strong>${escapeHtml(request.name)}</strong><small>Уровень ${request.level} · ${request.status === "incoming" ? "Входящий запрос" : "Исходящий запрос"}</small></div>
@@ -312,6 +324,30 @@ function renderView(view) {
       <div class="inventory-heading"><strong>Мои друзья</strong><span>${character.friends.length}</span></div>
       ${friendCards || '<div class="empty-state"><strong>Список друзей пуст</strong><p>Добавленные друзья будут отображаться здесь.</p></div>'}
       <p class="notice party-notice">Друзья и запросы сейчас хранятся только в локальном сохранении браузера. Поиск реальных игроков, доставка запросов и синхронизация появятся после подключения сервера.</p>
+    `,
+    chat: `
+      <h3 class="content-title">Чат</h3>
+      <p class="content-subtitle">Общение с другими игроками.</p>
+      <div class="chat-channels">
+        <button class="small-btn ${currentChatChannel === "general" ? "channel-active" : ""}" data-chat-channel="general">Общий чат</button>
+        <button class="small-btn ${currentChatChannel === "party" ? "channel-active" : ""}" data-chat-channel="party" ${character.party ? "" : "disabled"}>Чат отряда</button>
+      </div>
+      ${currentChatChannel === "party" && !character.party ? '<div class="empty-state"><strong>Ты не состоишь в отряде</strong><p>Чтобы пользоваться чатом отряда, сначала создай или вступи в отряд.</p></div>' : `
+        <div class="chat-log" aria-live="polite">
+          ${chatMessages || '<div class="empty-state"><strong>Сообщений пока нет</strong><p>Начни общение первым.</p></div>'}
+        </div>
+        <form class="chat-compose" id="chatForm">
+          <label class="field-label" for="chatInput">Сообщение</label>
+          <textarea id="chatInput" class="text-field chat-input" maxlength="500" rows="3" placeholder="Напиши сообщение..." required></textarea>
+          <div class="chat-compose-actions"><small>Максимум 500 символов</small><button class="small-btn" type="submit">Отправить</button></div>
+        </form>
+        <div class="chat-test">
+          <strong>Проверка чата</strong>
+          <span>Добавляет демонстрационное входящее сообщение. Оно не отправляется другому игроку.</span>
+          <button class="small-btn" data-chat-test-incoming>Добавить тестовое сообщение</button>
+        </div>
+      `}
+      <p class="notice party-notice">Это локальный прототип: сообщения хранятся только в браузере на этом устройстве. Реальная доставка, онлайн-игроки, личные сообщения и модерация потребуют серверной части.</p>
     `,
     skills: `
       <h3 class="content-title">Навыки</h3>
@@ -442,7 +478,20 @@ document.getElementById("characterName").addEventListener("keydown", event => {
 document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
   button.addEventListener("click", () => renderView(button.dataset.view));
 });
+document.getElementById("viewContent").addEventListener("submit", event => {
+  if (event.target.id === "chatForm") {
+    event.preventDefault();
+    sendChatMessage();
+  }
+});
 document.getElementById("viewContent").addEventListener("click", event => {
+  const chatChannel = event.target.closest("[data-chat-channel]");
+  if (chatChannel) {
+    currentChatChannel = chatChannel.dataset.chatChannel;
+    return renderView("chat");
+  }
+  const chatTest = event.target.closest("[data-chat-test-incoming]");
+  if (chatTest) return addTestChatMessage();
   const friendSend = event.target.closest("[data-friend-send]");
   if (friendSend) return sendFriendRequest();
   const friendIncoming = event.target.closest("[data-friend-test-incoming]");
@@ -482,6 +531,27 @@ document.getElementById("viewContent").addEventListener("click", event => {
   const classButton = event.target.closest("[data-weapon-class]");
   if (classButton) chooseWeaponClass(classButton.dataset.weaponClass);
 });
+
+function sendChatMessage() {
+  const input = document.getElementById("chatInput");
+  const text = input ? input.value.trim() : "";
+  if (!text || text.length > 500) return;
+  if (currentChatChannel === "party" && !character.party) return;
+  character.chatMessages.push({ id: createItemId(), channel: currentChatChannel, sender: character.name, text, createdAt: new Date().toISOString(), isOwn: true, isSystem: false });
+  character.chatMessages = character.chatMessages.slice(-100);
+  saveCharacter();
+  renderView("chat");
+}
+
+function addTestChatMessage() {
+  if (currentChatChannel === "party" && !character.party) return;
+  const sender = currentChatChannel === "party" ? "Участник отряда" : "Путник";
+  const samples = ["Кто-нибудь собирается исследовать следующий этаж?", "Есть желающие отправиться в подземелье?", "Всем удачного приключения!"];
+  character.chatMessages.push({ id: createItemId(), channel: currentChatChannel, sender, text: samples[Math.floor(Math.random() * samples.length)], createdAt: new Date().toISOString(), isOwn: false, isSystem: false });
+  character.chatMessages = character.chatMessages.slice(-100);
+  saveCharacter();
+  renderView("chat");
+}
 
 function sendFriendRequest() {
   const input = document.getElementById("friendNameInput");
