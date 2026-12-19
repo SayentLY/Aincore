@@ -317,3 +317,9 @@
   .chat-message { max-width:96%; }
   .chat-compose-actions { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* Inventory categories and item management */
+.inventory-filters { display:flex; flex-wrap:wrap; gap:7px; margin:12px 0 14px; }
+.inventory-item-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
+@media (max-width:700px) { .inventory-item { align-items:flex-start; flex-direction:column; } .inventory-item-actions { justify-content:flex-start; } }
