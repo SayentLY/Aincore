@@ -7,6 +7,10 @@ const supabaseClient = window.supabase && typeof window.supabase.createClient ==
 let currentUser = null;
 let saveTimer = null;
 let authBusy = false;
+let socialBusy = false;
+let socialError = "";
+let friendSearchResults = [];
+let socialRealtime = null;
 
 const STAT_DEFINITIONS = [
   { id: "health", name: "Здоровье", description: "Увеличивает запас здоровья." },
@@ -132,7 +136,7 @@ function loadCharacter() {
 function saveCharacter() {
   if (!character) return;
   if (character.party) {
-    const selfMember = character.party.members.find(member => member.id === "self");
+    const selfMember = character.party.members.find(member => member.id === currentUser.id);
     if (selfMember) { selfMember.name = character.name; selfMember.level = character.level; }
   }
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(character)); }
@@ -249,43 +253,20 @@ function renderView(view) {
       </div>`;
   }).join("");
 
-  const party = character.party;
-  const partyMembers = party ? party.members.map(member => {
-    const isLeader = member.id === party.leaderId;
-    const isSelf = member.id === "self";
-    return `
-      <div class="party-member">
-        <div class="party-member-copy"><strong>${escapeHtml(member.name)}</strong><small>Уровень ${member.level}${isLeader ? " · Лидер" : ""}${isSelf ? " · Вы" : ""}</small></div>
-        <div class="party-member-actions">
-          ${!isLeader && party.leaderId === "self" ? `<button class="small-btn" data-party-leader="${escapeHtml(member.id)}">Передать лидерство</button>` : ""}
-          ${!isSelf && party.leaderId === "self" ? `<button class="small-btn danger-btn" data-party-remove="${escapeHtml(member.id)}">Исключить</button>` : ""}
-        </div>
-      </div>`;
-  }).join("") : "";
-  const friendCards = character.friends.map(friend => `
-    <div class="friend-card">
-      <div class="party-member-copy"><strong>${escapeHtml(friend.name)}</strong><small>Уровень ${friend.level}</small></div>
-      <div class="party-member-actions">
-        <button class="small-btn" data-friend-invite="${escapeHtml(friend.id)}" ${!character.party || character.party.leaderId !== "self" || character.party.members.some(member => member.id === friend.id) ? "disabled" : ""}>Пригласить в отряд</button>
-        <button class="small-btn danger-btn" data-friend-remove="${escapeHtml(friend.id)}">Удалить</button>
-      </div>
-    </div>`).join("");
-  const chatMessages = character.chatMessages.filter(message => message.channel === currentChatChannel).map(message => {
-    const time = new Date(message.createdAt);
-    const timeLabel = Number.isNaN(time.getTime()) ? "" : time.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-    return `
-      <div class="chat-message ${message.isOwn ? "own" : ""} ${message.isSystem ? "system" : ""}">
-        <div class="chat-message-meta"><strong>${escapeHtml(message.sender)}</strong><time>${escapeHtml(timeLabel)}</time></div>
-        <p>${escapeHtml(message.text)}</p>
-      </div>`;
-  }).join("");
-  const requestCards = character.friendRequests.map(request => `
-    <div class="friend-card">
-      <div class="party-member-copy"><strong>${escapeHtml(request.name)}</strong><small>Уровень ${request.level} · ${request.status === "incoming" ? "Входящий запрос" : "Исходящий запрос"}</small></div>
-      <div class="party-member-actions">
-        ${request.status === "incoming" ? `<button class="small-btn" data-friend-accept="${escapeHtml(request.id)}">Принять</button><button class="small-btn danger-btn" data-friend-decline="${escapeHtml(request.id)}">Отклонить</button>` : `<button class="small-btn danger-btn" data-friend-cancel="${escapeHtml(request.id)}">Отменить</button>`}
-      </div>
-    </div>`).join("");
+  const party=character.party;
+  const partyMembers=party?party.members.map(m=>{const leader=m.id===party.leaderId,self=m.id===currentUser.id;return `
+    <div class="party-member"><div class="party-member-copy"><strong>${escapeHtml(m.name)}</strong><small>Уровень ${m.level}${leader?" · Лидер":""}${self?" · Вы":""}</small></div><div class="party-member-actions">
+    ${!leader&&party.leaderId===currentUser.id?`<button class="small-btn" data-party-leader="${escapeHtml(m.id)}">Передать лидерство</button>`:""}
+    ${!self&&party.leaderId===currentUser.id?`<button class="small-btn danger-btn" data-party-remove="${escapeHtml(m.id)}">Исключить</button>`:""}</div></div>`;}).join(""):"";
+  const friendCards=character.friends.map(f=>`<div class="friend-card"><div class="party-member-copy"><strong>${escapeHtml(f.name)}</strong><small>Уровень ${f.level}</small></div><div class="party-member-actions">
+    <button class="small-btn" data-friend-invite="${escapeHtml(f.id)}" ${!party||party.leaderId!==currentUser.id||party.members.some(m=>m.id===f.id)?"disabled":""}>Пригласить в отряд</button>
+    <button class="small-btn danger-btn" data-friend-remove="${escapeHtml(f.id)}">Удалить</button></div></div>`).join("");
+  const chatMessages=character.chatMessages.filter(m=>m.channel===currentChatChannel).map(m=>{const d=new Date(m.createdAt),t=Number.isNaN(d.getTime())?"":d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});return `<div class="chat-message ${m.isOwn?"own":""}"><div class="chat-message-meta"><strong>${escapeHtml(m.sender)}</strong><time>${escapeHtml(t)}</time></div><p>${escapeHtml(m.text)}</p></div>`;}).join("");
+  const requestCards=character.friendRequests.map(r=>`<div class="friend-card"><div class="party-member-copy"><strong>${escapeHtml(r.name)}</strong><small>Уровень ${r.level} · ${r.status==="incoming"?"Входящий запрос":"Исходящий запрос"}</small></div><div class="party-member-actions">
+    ${r.status==="incoming"?`<button class="small-btn" data-friend-accept="${escapeHtml(r.id)}">Принять</button><button class="small-btn danger-btn" data-friend-decline="${escapeHtml(r.id)}">Отклонить</button>`:`<button class="small-btn danger-btn" data-friend-cancel="${escapeHtml(r.id)}">Отменить</button>`}</div></div>`).join("");
+  const inviteCards=(character.partyInvites||[]).map(i=>`<div class="friend-card"><div class="party-member-copy"><strong>${escapeHtml(i.name)}</strong><small>Приглашение в отряд · уровень ${i.level}</small></div><div class="party-member-actions"><button class="small-btn" data-party-invite-accept="${escapeHtml(i.id)}">Принять</button><button class="small-btn danger-btn" data-party-invite-decline="${escapeHtml(i.id)}">Отклонить</button></div></div>`).join("");
+  const outgoingInvites=(character.partyOutgoingInvites||[]).map(i=>`<div class="friend-card"><strong>${escapeHtml(i.name)}</strong><small>Ожидает ответа</small></div>`).join("");
+  const searchCards=friendSearchResults.map(p=>`<div class="friend-card"><div class="party-member-copy"><strong>${escapeHtml(p.character_name)}</strong><small>Уровень ${p.level}</small></div><button class="small-btn" data-friend-result="${escapeHtml(p.user_id)}">Добавить</button></div>`).join("");
   const views = {
     overview: `
       <h3 class="content-title">Добро пожаловать, ${safeName}</h3>
@@ -316,63 +297,28 @@ function renderView(view) {
       <div class="rarity-panel"><small>Шкала редкости оружия</small><div class="rarity-list">${RARITIES.map((rarity, index) => `<span class="rarity-tier rarity-${rarity.toLowerCase()}">${rarity}</span>`).join("")}</div></div>
     `,
     party: `
-      <h3 class="content-title">Отряд</h3>
-      <p class="content-subtitle">Создание отряда и управление его составом.</p>
-      ${party ? `
-        <div class="party-summary"><strong>Отряд создан</strong><span>${party.members.length} участник(ов)</span></div>
-        <div class="party-member-list">${partyMembers}</div>
-        ${party.leaderId === "self" ? `
-          <div class="party-test">
-            <strong>Добавить участника для тестирования</strong>
-            <span>Это локальная имитация состава отряда. Другие реальные игроки пока не подключены.</span>
-            <div class="party-add-row"><input id="partyMemberName" class="text-field" maxlength="20" placeholder="Имя тестового игрока"><button class="small-btn" data-party-add>Добавить</button></div>
-          </div>
-          <button class="small-btn danger-btn party-leave" data-party-disband>Распустить отряд</button>
-        ` : `<button class="small-btn party-leave" data-party-leave>Покинуть отряд</button>`}
-      ` : `
-        <div class="empty-state"><strong>Ты пока не состоишь в отряде</strong><p>Создай отряд, чтобы подготовиться к совместным рейдам.</p></div>
-        <button class="btn party-create" data-party-create>Создать отряд</button>
-      `}
-      <p class="notice party-notice">Пока это локальный прототип: состав отряда сохраняется только в этом браузере. Приглашения, принятие заявок и синхронизация между игроками появятся после подключения игрового сервера. Размер отряда пока не ограничен, поскольку правило ещё не определено.</p>
+      <h3 class="content-title">Отряд</h3><p class="content-subtitle">Совместные приключения и управление составом.</p>
+      ${party?`<div class="party-summary"><strong>Отряд создан</strong><span>${party.members.length} участник(ов)</span></div><div class="party-member-list">${partyMembers}</div>
+        ${party.leaderId===currentUser.id?`<p class="notice">Приглашать в отряд можно через список друзей.</p><button class="small-btn danger-btn party-leave" data-party-disband>Распустить отряд</button>`:`<button class="small-btn party-leave" data-party-leave>Покинуть отряд</button>`}`:
+        `<div class="empty-state"><strong>Ты пока не состоишь в отряде</strong><p>Создай отряд или прими приглашение.</p></div><button class="btn party-create" data-party-create>Создать отряд</button>`}
+      <div class="inventory-heading"><strong>Входящие приглашения</strong><span>${(character.partyInvites||[]).length}</span></div>${inviteCards||'<div class="empty-state"><p>Новых приглашений нет.</p></div>'}
+      <div class="inventory-heading"><strong>Отправленные приглашения</strong></div>${outgoingInvites||'<div class="empty-state"><p>Нет ожидающих приглашений.</p></div>'}
+      ${socialError?`<p class="notice">${escapeHtml(socialError)}</p>`:""}
     `,
     friends: `
-      <h3 class="content-title">Друзья</h3>
-      <p class="content-subtitle">Список друзей и запросы на добавление.</p>
-      <div class="friend-add-panel">
-        <strong>Отправить запрос</strong>
-        <span>Введи имя тестового игрока. В текущей сборке запрос будет локальной демонстрацией, а не отправкой реальному аккаунту.</span>
-        <div class="party-add-row"><input id="friendNameInput" class="text-field" maxlength="20" placeholder="Имя игрока"><button class="small-btn" data-friend-send>Отправить</button></div>
-        <button class="small-btn" data-friend-test-incoming>Создать тестовый входящий запрос</button>
-      </div>
-      <div class="inventory-heading"><strong>Входящие и исходящие запросы</strong><span>${character.friendRequests.length}</span></div>
-      ${requestCards || '<div class="empty-state"><strong>Запросов нет</strong><p>Здесь будут отображаться запросы в друзья.</p></div>'}
-      <div class="inventory-heading"><strong>Мои друзья</strong><span>${character.friends.length}</span></div>
-      ${friendCards || '<div class="empty-state"><strong>Список друзей пуст</strong><p>Добавленные друзья будут отображаться здесь.</p></div>'}
-      <p class="notice party-notice">Друзья и запросы сейчас хранятся только в локальном сохранении браузера. Поиск реальных игроков, доставка запросов и синхронизация появятся после подключения сервера.</p>
+      <h3 class="content-title">Друзья</h3><p class="content-subtitle">Поиск игроков по имени персонажа.</p>
+      <div class="friend-add-panel"><strong>Найти игрока</strong><div class="party-add-row"><input id="friendNameInput" class="text-field" maxlength="20" placeholder="Имя персонажа"><button class="small-btn" data-friend-send>Найти</button></div></div>
+      ${searchCards}${socialError?`<p class="notice">${escapeHtml(socialError)}</p>`:""}
+      <div class="inventory-heading"><strong>Запросы в друзья</strong><span>${character.friendRequests.length}</span></div>${requestCards||'<div class="empty-state"><strong>Запросов нет</strong></div>'}
+      <div class="inventory-heading"><strong>Мои друзья</strong><span>${character.friends.length}</span></div>${friendCards||'<div class="empty-state"><strong>Список друзей пуст</strong></div>'}
     `,
     chat: `
-      <h3 class="content-title">Чат</h3>
-      <p class="content-subtitle">Общение с другими игроками.</p>
-      <div class="chat-channels">
-        <button class="small-btn ${currentChatChannel === "general" ? "channel-active" : ""}" data-chat-channel="general">Общий чат</button>
-        <button class="small-btn ${currentChatChannel === "party" ? "channel-active" : ""}" data-chat-channel="party" ${character.party ? "" : "disabled"}>Чат отряда</button>
-      </div>
-      ${currentChatChannel === "party" && !character.party ? '<div class="empty-state"><strong>Ты не состоишь в отряде</strong><p>Чтобы пользоваться чатом отряда, сначала создай или вступи в отряд.</p></div>' : `
-        <div class="chat-log" aria-live="polite">
-          ${chatMessages || '<div class="empty-state"><strong>Сообщений пока нет</strong><p>Начни общение первым.</p></div>'}
-        </div>
-        <form class="chat-compose" id="chatForm">
-          <label class="field-label" for="chatInput">Сообщение</label>
-          <textarea id="chatInput" class="text-field chat-input" maxlength="500" rows="3" placeholder="Напиши сообщение..." required></textarea>
-          <div class="chat-compose-actions"><small>Максимум 500 символов</small><button class="small-btn" type="submit">Отправить</button></div>
-        </form>
-        <div class="chat-test">
-          <strong>Проверка чата</strong>
-          <span>Добавляет демонстрационное входящее сообщение. Оно не отправляется другому игроку.</span>
-          <button class="small-btn" data-chat-test-incoming>Добавить тестовое сообщение</button>
-        </div>
-      `}
-      <p class="notice party-notice">Это локальный прототип: сообщения хранятся только в браузере на этом устройстве. Реальная доставка, онлайн-игроки, личные сообщения и модерация потребуют серверной части.</p>
+      <h3 class="content-title">Чат</h3><p class="content-subtitle">Общий чат и общение внутри отряда.</p>
+      <div class="chat-channels"><button class="small-btn ${currentChatChannel==="general"?"channel-active":""}" data-chat-channel="general">Общий чат</button><button class="small-btn ${currentChatChannel==="party"?"channel-active":""}" data-chat-channel="party" ${party?"":"disabled"}>Чат отряда</button></div>
+      ${currentChatChannel==="party"&&!party?'<div class="empty-state"><strong>Ты не состоишь в отряде</strong></div>':`
+        <div class="chat-log" aria-live="polite">${chatMessages||'<div class="empty-state"><strong>Сообщений пока нет</strong><p>Начни общение первым.</p></div>'}</div>
+        <form class="chat-compose" id="chatForm"><label class="field-label" for="chatInput">Сообщение</label><textarea id="chatInput" class="text-field chat-input" maxlength="500" rows="3" placeholder="Напиши сообщение..." required></textarea><div class="chat-compose-actions"><small>Максимум 500 символов</small><button class="small-btn" type="submit">Отправить</button></div></form>`}
+      ${socialError?`<p class="notice">${escapeHtml(socialError)}</p>`:""}
     `,
     skills: `
       <h3 class="content-title">Навыки</h3>
@@ -515,7 +461,7 @@ document.getElementById("characterName").addEventListener("keydown", event => {
   if (event.key === "Enter") createCharacter();
 });
 document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
-  button.addEventListener("click", () => renderView(button.dataset.view));
+  button.addEventListener("click", async () => { const view=button.dataset.view; if(["friends","party","chat"].includes(view)){try{await loadSocialData();socialError="";}catch(e){socialError=e.message||"Не удалось загрузить данные.";}} renderView(view); });
 });
 document.getElementById("viewContent").addEventListener("submit", event => {
   if (event.target.id === "chatForm") {
@@ -531,28 +477,29 @@ document.getElementById("viewContent").addEventListener("click", event => {
   const chatChannel = event.target.closest("[data-chat-channel]");
   if (chatChannel) {
     currentChatChannel = chatChannel.dataset.chatChannel;
-    return renderView("chat");
+    loadChatMessages().then(() => renderView("chat")).catch(e => { socialError=e.message; renderView("chat"); });
+    return;
   }
-  const chatTest = event.target.closest("[data-chat-test-incoming]");
-  if (chatTest) return addTestChatMessage();
   const friendSend = event.target.closest("[data-friend-send]");
-  if (friendSend) return sendFriendRequest();
-  const friendIncoming = event.target.closest("[data-friend-test-incoming]");
-  if (friendIncoming) return addTestIncomingFriendRequest();
+  if (friendSend) return searchPlayers();
+  const friendResult = event.target.closest("[data-friend-result]");
+  if (friendResult) return sendFriendRequest(friendResult.dataset.friendResult);
   const friendAccept = event.target.closest("[data-friend-accept]");
   if (friendAccept) return acceptFriendRequest(friendAccept.dataset.friendAccept);
   const friendDecline = event.target.closest("[data-friend-decline]");
-  if (friendDecline) return removeFriendRequest(friendDecline.dataset.friendDecline);
+  if (friendDecline) return declineFriendRequest(friendDecline.dataset.friendDecline);
   const friendCancel = event.target.closest("[data-friend-cancel]");
-  if (friendCancel) return removeFriendRequest(friendCancel.dataset.friendCancel);
+  if (friendCancel) return cancelFriendRequest(friendCancel.dataset.friendCancel);
   const friendRemove = event.target.closest("[data-friend-remove]");
   if (friendRemove) return removeFriend(friendRemove.dataset.friendRemove);
   const friendInvite = event.target.closest("[data-friend-invite]");
   if (friendInvite) return inviteFriendToParty(friendInvite.dataset.friendInvite);
   const partyCreate = event.target.closest("[data-party-create]");
   if (partyCreate) return createParty();
-  const partyAdd = event.target.closest("[data-party-add]");
-  if (partyAdd) return addPartyTestMember();
+  const partyInviteAccept = event.target.closest("[data-party-invite-accept]");
+  if (partyInviteAccept) return answerPartyInvite(partyInviteAccept.dataset.partyInviteAccept, true);
+  const partyInviteDecline = event.target.closest("[data-party-invite-decline]");
+  if (partyInviteDecline) return answerPartyInvite(partyInviteDecline.dataset.partyInviteDecline, false);
   const partyRemove = event.target.closest("[data-party-remove]");
   if (partyRemove) return removePartyMember(partyRemove.dataset.partyRemove);
   const partyLeader = event.target.closest("[data-party-leader]");
@@ -581,133 +528,93 @@ document.getElementById("viewContent").addEventListener("click", event => {
   if (classButton) chooseWeaponClass(classButton.dataset.weaponClass);
 });
 
-function sendChatMessage() {
-  const input = document.getElementById("chatInput");
-  const text = input ? input.value.trim() : "";
-  if (!text || text.length > 500) return;
-  if (currentChatChannel === "party" && !character.party) return;
-  character.chatMessages.push({ id: createItemId(), channel: currentChatChannel, sender: character.name, text, createdAt: new Date().toISOString(), isOwn: true, isSystem: false });
-  character.chatMessages = character.chatMessages.slice(-100);
-  saveCharacter();
-  renderView("chat");
+async function getPlayerCards(ids) {
+  const unique=[...new Set(ids.filter(Boolean))];
+  if(!unique.length)return new Map();
+  const {data,error}=await supabaseClient.rpc("get_player_cards",{p_user_ids:unique});
+  if(error)throw error;
+  return new Map((data||[]).map(x=>[x.user_id,x]));
 }
-
-function addTestChatMessage() {
-  if (currentChatChannel === "party" && !character.party) return;
-  const sender = currentChatChannel === "party" ? "Участник отряда" : "Путник";
-  const samples = ["Кто-нибудь собирается исследовать следующий этаж?", "Есть желающие отправиться в подземелье?", "Всем удачного приключения!"];
-  character.chatMessages.push({ id: createItemId(), channel: currentChatChannel, sender, text: samples[Math.floor(Math.random() * samples.length)], createdAt: new Date().toISOString(), isOwn: false, isSystem: false });
-  character.chatMessages = character.chatMessages.slice(-100);
-  saveCharacter();
-  renderView("chat");
-}
-
-function sendFriendRequest() {
-  const input = document.getElementById("friendNameInput");
-  const name = input ? input.value.trim() : "";
-  if (name.length < 2 || name.toLowerCase() === character.name.toLowerCase()) return;
-  if (character.friends.some(friend => friend.name.toLowerCase() === name.toLowerCase())) return;
-  if (character.friendRequests.some(request => request.name.toLowerCase() === name.toLowerCase())) return;
-  character.friendRequests.push({ id: createItemId(), name, level: 1, status: "outgoing" });
-  saveCharacter();
-  renderView("friends");
-}
-
-function addTestIncomingFriendRequest() {
-  const name = "Тестовый игрок";
-  if (character.friends.some(friend => friend.name === name) || character.friendRequests.some(request => request.name === name)) return;
-  character.friendRequests.push({ id: createItemId(), name, level: 1, status: "incoming" });
-  saveCharacter();
-  renderView("friends");
-}
-
-function acceptFriendRequest(requestId) {
-  const request = character.friendRequests.find(entry => entry.id === requestId && entry.status === "incoming");
-  if (!request) return;
-  character.friends.push({ id: request.id, name: request.name, level: request.level });
-  character.friendRequests = character.friendRequests.filter(entry => entry.id !== requestId);
-  saveCharacter();
-  renderView("friends");
-}
-
-function removeFriendRequest(requestId) {
-  character.friendRequests = character.friendRequests.filter(entry => entry.id !== requestId);
-  saveCharacter();
-  renderView("friends");
-}
-
-function removeFriend(friendId) {
-  character.friends = character.friends.filter(friend => friend.id !== friendId);
-  if (character.party && character.party.members.some(member => member.id === friendId)) {
-    character.party.members = character.party.members.filter(member => member.id !== friendId);
-    if (!character.party.members.length) character.party = null;
+async function loadSocialData() {
+  if(!currentUser||!character)return;
+  const {data:rels,error:re}=await supabaseClient.from("friend_requests").select("id,sender_id,receiver_id,status").order("created_at",{ascending:false});
+  if(re)throw re;
+  const {data:mem,error:me}=await supabaseClient.from("party_members").select("party_id").eq("user_id",currentUser.id).maybeSingle();
+  if(me)throw me;
+  let party=null, roster=[];
+  if(mem){
+    const {data:p,error:pe}=await supabaseClient.from("parties").select("id,leader_id").eq("id",mem.party_id).maybeSingle();
+    if(pe)throw pe; party=p;
+    if(p){const {data:m,error:e}=await supabaseClient.from("party_members").select("user_id").eq("party_id",p.id).order("joined_at");if(e)throw e;roster=m||[];}
   }
-  saveCharacter();
+  const {data:inv,error:ie}=await supabaseClient.from("party_invites").select("id,party_id,sender_id,receiver_id").eq("status","pending");
+  if(ie)throw ie;
+  const rel=(rels||[]).filter(x=>["pending","accepted"].includes(x.status));
+  const invitations=inv||[];
+  const ids=[...rel.map(x=>x.sender_id===currentUser.id?x.receiver_id:x.sender_id),...roster.map(x=>x.user_id),...invitations.flatMap(x=>[x.sender_id,x.receiver_id])];
+  const cards=await getPlayerCards(ids);
+  character.friends=rel.filter(x=>x.status==="accepted").map(x=>{const id=x.sender_id===currentUser.id?x.receiver_id:x.sender_id;const p=cards.get(id);return p?{id,name:p.character_name,level:p.level}:null;}).filter(Boolean);
+  character.friendRequests=rel.filter(x=>x.status==="pending").map(x=>{const incoming=x.receiver_id===currentUser.id,id=incoming?x.sender_id:x.receiver_id,p=cards.get(id);return p?{id:x.id,playerId:id,name:p.character_name,level:p.level,status:incoming?"incoming":"outgoing"}:null;}).filter(Boolean);
+  character.party=party?{id:party.id,leaderId:party.leader_id,members:roster.map(x=>{const p=cards.get(x.user_id);return p?{id:x.user_id,name:p.character_name,level:p.level}:null;}).filter(Boolean)}:null;
+  character.partyInvites=invitations.filter(x=>x.receiver_id===currentUser.id).map(x=>{const p=cards.get(x.sender_id);return p?{id:x.id,partyId:x.party_id,name:p.character_name,level:p.level}:null;}).filter(Boolean);
+  character.partyOutgoingInvites=invitations.filter(x=>x.sender_id===currentUser.id).map(x=>{const p=cards.get(x.receiver_id);return p?{id:x.id,name:p.character_name,level:p.level}:null;}).filter(Boolean);
+  await loadChatMessages();
+}
+async function loadChatMessages(){
+  if(!currentUser||!character)return;
+  let q=supabaseClient.from("chat_messages").select("id,channel,party_id,sender_id,body,created_at").eq("channel",currentChatChannel).order("created_at",{ascending:false}).limit(100);
+  if(currentChatChannel==="party"){if(!character.party){character.chatMessages=[];return;}q=q.eq("party_id",character.party.id);}else q=q.is("party_id",null);
+  const {data,error}=await q;if(error)throw error;
+  const rows=(data||[]).reverse(),cards=await getPlayerCards(rows.map(x=>x.sender_id));
+  character.chatMessages=rows.map(x=>({id:x.id,channel:x.channel,sender:x.sender_id===currentUser.id?character.name:(cards.get(x.sender_id)?.character_name||"Игрок"),text:x.body,createdAt:x.created_at,isOwn:x.sender_id===currentUser.id,isSystem:false}));
+}
+function subscribeSocialRealtime(){
+  if(!currentUser)return;if(socialRealtime)supabaseClient.removeChannel(socialRealtime);
+  socialRealtime=supabaseClient.channel("aincore-social-"+currentUser.id)
+    .on("postgres_changes",{event:"*",schema:"public",table:"chat_messages"},async()=>{try{await loadChatMessages();if(currentView==="chat")renderView("chat");}catch(e){console.error(e);}})
+    .on("postgres_changes",{event:"*",schema:"public",table:"friend_requests"},async()=>{try{await loadSocialData();if(["friends","party"].includes(currentView))renderView(currentView);}catch(e){console.error(e);}})
+    .on("postgres_changes",{event:"*",schema:"public",table:"party_members"},async()=>{try{await loadSocialData();if(["friends","party","chat"].includes(currentView))renderView(currentView);}catch(e){console.error(e);}})
+    .on("postgres_changes",{event:"*",schema:"public",table:"party_invites"},async()=>{try{await loadSocialData();if(["friends","party"].includes(currentView))renderView(currentView);}catch(e){console.error(e);}})
+    .subscribe();
+}
+async function socialAction(name,args,view){
+  if(socialBusy)return;socialBusy=true;socialError="";
+  try{const {error}=await supabaseClient.rpc(name,args||{});if(error)throw error;await loadSocialData();}
+  catch(e){socialError=e.message||"Ошибка операции.";}
+  finally{socialBusy=false;renderView(view);}
+}
+async function searchPlayers(){
+  const input=document.getElementById("friendNameInput"),name=input?input.value.trim():"";
+  if(name.length<2){socialError="Введи минимум 2 символа.";return renderView("friends");}
+  const {data,error}=await supabaseClient.rpc("search_players",{p_name:name});
+  if(error){socialError=error.message;friendSearchResults=[];}else{friendSearchResults=data||[];socialError=friendSearchResults.length?"":"Игроки не найдены.";}
   renderView("friends");
 }
-
-function inviteFriendToParty(friendId) {
-  if (!character.party || character.party.leaderId !== "self") return;
-  const friend = character.friends.find(entry => entry.id === friendId);
-  if (!friend || character.party.members.some(member => member.id === friendId)) return;
-  character.party.members.push({ id: friend.id, name: friend.name, level: friend.level });
-  saveCharacter();
-  renderView("friends");
+async function sendFriendRequest(id){friendSearchResults=[];await socialAction("send_friend_request",{p_target:id},"friends");}
+async function acceptFriendRequest(id){await socialAction("respond_friend_request",{p_request_id:id,p_accept:true},"friends");}
+async function declineFriendRequest(id){await socialAction("respond_friend_request",{p_request_id:id,p_accept:false},"friends");}
+async function cancelFriendRequest(id){await socialAction("cancel_friend_request",{p_request_id:id},"friends");}
+async function removeFriend(id){await socialAction("remove_friend",{p_friend_id:id},"friends");}
+async function inviteFriendToParty(id){if(character.party&&character.party.leaderId===currentUser.id)await socialAction("invite_to_party",{p_party_id:character.party.id,p_target:id},"friends");}
+async function answerPartyInvite(id,accept){await socialAction("respond_party_invite",{p_invite_id:id,p_accept:accept},"party");}
+async function createParty(){await socialAction("create_party",{},"party");}
+async function removePartyMember(id){await socialAction("remove_party_member",{p_member_id:id},"party");}
+async function transferPartyLeadership(id){await socialAction("transfer_party_leadership",{p_member_id:id},"party");}
+async function leaveParty(){await socialAction("leave_party",{},"party");}
+async function disbandParty(){await socialAction("disband_party",{},"party");}
+async function sendChatMessage(){
+  const input=document.getElementById("chatInput"),body=input?input.value.trim():"";
+  if(!body||body.length>500||(currentChatChannel==="party"&&!character.party))return;
+  const {error}=await supabaseClient.from("chat_messages").insert({channel:currentChatChannel,party_id:currentChatChannel==="party"?character.party.id:null,sender_id:currentUser.id,body});
+  if(error){socialError=error.message;renderView("chat");return;}
+  socialError="";await loadChatMessages();renderView("chat");
 }
-
-function createParty() {
-  if (character.party) return;
-  character.party = { id: createItemId(), leaderId: "self", members: [{ id: "self", name: character.name, level: character.level }] };
-  saveCharacter();
-  renderView("party");
-}
-
-function addPartyTestMember() {
-  if (!character.party || character.party.leaderId !== "self") return;
-  const input = document.getElementById("partyMemberName");
-  const name = input ? input.value.trim() : "";
-  if (name.length < 2) return;
-  if (character.party.members.some(member => member.name.toLowerCase() === name.toLowerCase())) return;
-  character.party.members.push({ id: createItemId(), name, level: 1 });
-  saveCharacter();
-  renderView("party");
-}
-
-function removePartyMember(memberId) {
-  if (!character.party || character.party.leaderId !== "self" || memberId === "self") return;
-  character.party.members = character.party.members.filter(member => member.id !== memberId);
-  saveCharacter();
-  renderView("party");
-}
-
-function transferPartyLeadership(memberId) {
-  if (!character.party || character.party.leaderId !== "self" || !character.party.members.some(member => member.id === memberId)) return;
-  character.party.leaderId = memberId;
-  saveCharacter();
-  renderView("party");
-}
-
-function leaveParty() {
-  if (!character.party || character.party.leaderId === "self") return;
-  character.party.members = character.party.members.filter(member => member.id !== "self");
-  character.party = null;
-  saveCharacter();
-  renderView("party");
-}
-
-function disbandParty() {
-  if (!character.party || character.party.leaderId !== "self") return;
-  character.party = null;
-  saveCharacter();
-  renderView("party");
-}
-
 async function loadCloudCharacter() {
   const { data, error } = await supabaseClient.from("characters").select("character_name, character_data").eq("user_id", currentUser.id).maybeSingle();
   if (error) { document.getElementById("authError").textContent = "Не удалось загрузить персонажа. Обнови страницу."; console.error(error); return; }
   if (data && data.character_data) {
     character = normalizeCharacter(data.character_data);
-    if (character) { saveCharacter(); openGame("overview"); return; }
+    if (character) { character.friends=[]; character.friendRequests=[]; character.chatMessages=[]; character.party=null; try { await loadSocialData(); subscribeSocialRealtime(); } catch(e) { socialError=e.message||"Не удалось загрузить социальные данные."; console.error(e); } saveCharacter(); openGame("overview"); return; }
   }
   character = null;
   startCreation();
