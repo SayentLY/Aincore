@@ -20,6 +20,12 @@ const WEAPON_CLASSES = [
 ];
 
 const RARITIES = ["E", "D", "C", "B", "A", "S", "SSS"];
+const MAX_LEVEL = 50;
+
+// Временная кривая для тестирования: текущий уровень × 100 опыта до следующего.
+function experienceToNextLevel(level) {
+  return level * 100;
+}
 
 const screens = {
   home: document.getElementById("homeScreen"),
@@ -52,8 +58,10 @@ function normalizeCharacter(saved) {
 
   const fresh = createFreshCharacter(saved.name);
   const normalized = { ...fresh, ...saved };
-  normalized.level = Number.isInteger(saved.level) && saved.level > 0 ? saved.level : 1;
-  normalized.experience = Number.isFinite(saved.experience) ? saved.experience : 0;
+  normalized.level = Number.isInteger(saved.level) && saved.level > 0 ? Math.min(saved.level, MAX_LEVEL) : 1;
+  normalized.experience = Number.isFinite(saved.experience) && saved.experience > 0 ? saved.experience : 0;
+  if (normalized.level >= MAX_LEVEL) normalized.experience = 0;
+  else normalized.experience = Math.min(normalized.experience, experienceToNextLevel(normalized.level) - 1);
   normalized.statPoints = Number.isInteger(saved.statPoints) && saved.statPoints >= 0 ? saved.statPoints : 0;
   normalized.stats = { ...fresh.stats, ...(saved.stats || {}) };
   normalized.inventory = Array.isArray(saved.inventory) ? saved.inventory : [];
@@ -112,7 +120,7 @@ function createCharacter() {
 function openGame(view) {
   if (!character) return startCreation();
   document.getElementById("sidebarName").textContent = character.name;
-  document.getElementById("sidebarLevel").textContent = `Уровень ${character.level}`;
+  document.getElementById("sidebarLevel").textContent = `Уровень ${character.level} / ${MAX_LEVEL}`;
   showScreen("game");
   renderView(view || "overview");
 }
@@ -142,11 +150,21 @@ function renderView(view) {
     `;
   }).join("");
 
+  const xpRequired = character.level < MAX_LEVEL ? experienceToNextLevel(character.level) : 0;
+  const xpPercent = xpRequired ? Math.min(100, (character.experience / xpRequired) * 100) : 100;
+  const xpPanel = `
+    <div class="xp-panel">
+      <div class="xp-heading"><strong>Опыт персонажа</strong><span>${character.level >= MAX_LEVEL ? "Максимальный уровень" : `${character.experience} / ${xpRequired} XP`}</span></div>
+      <div class="xp-track" role="progressbar" aria-label="Прогресс опыта" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(xpPercent)}"><div class="xp-fill" style="width:${xpPercent}%"></div></div>
+      <small>${character.level >= MAX_LEVEL ? "Достигнут временный предел уровня." : `До следующего уровня: ${xpRequired - character.experience} XP`}</small>
+    </div>`;
+
   const views = {
     overview: `
       <h3 class="content-title">Добро пожаловать, ${safeName}</h3>
       <p class="content-subtitle">Твоё путешествие по парящему замку начинается.</p>
       <div class="world-banner"><div><strong>AINCORE</strong><span>Мир над облаками</span></div></div>
+      ${xpPanel}
       <div class="info-grid">
         <div class="info-card"><small>Уровень персонажа</small><strong>${character.level}</strong></div>
         <div class="info-card"><small>Очки характеристик</small><strong>${character.statPoints}</strong></div>
@@ -157,9 +175,11 @@ function renderView(view) {
     `,
     character: `
       <h3 class="content-title">Персонаж</h3>
-      <p class="content-subtitle">Уровень ${character.level} / 50 · Свободные очки характеристик: <strong>${character.statPoints}</strong></p>
+      <p class="content-subtitle">Уровень ${character.level} / ${MAX_LEVEL} · Свободные очки характеристик: <strong>${character.statPoints}</strong></p>
+      ${xpPanel}
       <div class="stat-list">${statRows}</div>
       <p class="notice" style="margin-top:16px">При каждом повышении уровня все семь характеристик автоматически увеличиваются на 1 уровень. Дополнительно игрок получает 3 очка для свободного распределения. Формулы влияния характеристик на бой будут добавлены отдельно.</p>
+      <div class="xp-test"><strong>Временная проверка опыта</strong><span>Эти кнопки нужны только для тестирования прокачки. Позже опыт будет начисляться за игровые действия.</span><div class="xp-test-actions"><button class="small-btn" data-add-xp="10" ${character.level >= MAX_LEVEL ? "disabled" : ""}>+10 XP</button><button class="small-btn" data-add-xp="50" ${character.level >= MAX_LEVEL ? "disabled" : ""}>+50 XP</button><button class="small-btn" data-add-xp="100" ${character.level >= MAX_LEVEL ? "disabled" : ""}>+100 XP</button></div></div>
     `,
     weapon: `
       <h3 class="content-title">Специализация оружия</h3>
@@ -192,6 +212,27 @@ function renderView(view) {
   document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
     button.classList.toggle("active", button.dataset.view === view);
   });
+}
+
+function gainExperience(amount) {
+  if (!Number.isFinite(amount) || amount <= 0 || character.level >= MAX_LEVEL) return;
+  let remaining = amount;
+  while (remaining > 0 && character.level < MAX_LEVEL) {
+    const needed = experienceToNextLevel(character.level) - character.experience;
+    if (remaining < needed) {
+      character.experience += remaining;
+      remaining = 0;
+    } else {
+      remaining -= needed;
+      character.experience = 0;
+      character.level += 1;
+      STAT_DEFINITIONS.forEach(stat => { character.stats[stat.id] = (character.stats[stat.id] || 1) + 1; });
+      character.statPoints += 3;
+    }
+  }
+  if (character.level >= MAX_LEVEL) character.experience = 0;
+  saveCharacter();
+  openGame(currentView);
 }
 
 function allocateStat(statId) {
@@ -227,6 +268,8 @@ document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
   button.addEventListener("click", () => renderView(button.dataset.view));
 });
 document.getElementById("viewContent").addEventListener("click", event => {
+  const xpButton = event.target.closest("[data-add-xp]");
+  if (xpButton) return gainExperience(Number(xpButton.dataset.addXp));
   const statButton = event.target.closest("[data-add-stat]");
   if (statButton) return allocateStat(statButton.dataset.addStat);
   const classButton = event.target.closest("[data-weapon-class]");
