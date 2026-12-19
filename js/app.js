@@ -157,7 +157,7 @@ function renderView(view) {
     `,
     character: `
       <h3 class="content-title">Персонаж</h3>
-      <p class="content-subtitle">Уровень ${character.level} · Свободные очки характеристик: <strong>${character.statPoints}</strong></p>
+      <p class="content-subtitle">Уровень ${character.level} / 50 · Свободные очки характеристик: <strong>${character.statPoints}</strong></p>
       <div class="stat-list">${statRows}</div>
       <p class="notice" style="margin-top:16px">При каждом повышении уровня все семь характеристик автоматически увеличиваются на 1 уровень. Дополнительно игрок получает 3 очка для свободного распределения. Формулы влияния характеристик на бой будут добавлены отдельно.</p>
     `,
