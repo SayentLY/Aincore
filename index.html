@@ -32,7 +32,7 @@
       <div class="page-wrap">
         <div class="eyebrow">Character creation</div>
         <h2 class="page-heading">Создание персонажа</h2>
-        <p class="page-description">Сначала выбери имя. Остальные параметры персонажа будут добавлены после утверждения игровых правил.</p>
+        <p class="page-description">Создай персонажа. Все семь базовых характеристик начинаются с первого уровня.</p>
         <div class="panel create-panel">
           <label class="field-label" for="characterName">Имя персонажа</label>
           <input id="characterName" class="text-field" type="text" maxlength="20" autocomplete="off" placeholder="Введи имя">
@@ -58,14 +58,15 @@
               <div>
                 <div class="profile-label">Персонаж</div>
                 <div id="sidebarName" class="profile-name">Игрок</div>
-                <div class="profile-level">Уровень 1</div>
+                <div id="sidebarLevel" class="profile-level">Уровень 1</div>
               </div>
             </div>
             <div class="side-divider"></div>
             <nav class="nav-list" aria-label="Игровое меню">
               <button class="nav-btn active" data-view="overview">Обзор</button>
               <button class="nav-btn" data-view="character">Персонаж</button>
-              <button class="nav-btn" data-view="weapon">Класс оружия</button>
+              <button class="nav-btn" data-view="weapon">Оружие</button>
+              <button class="nav-btn" data-view="inventory">Инвентарь</button>
               <button class="nav-btn" data-view="skills">Навыки</button>
             </nav>
             <div class="side-divider"></div>
