@@ -747,4 +747,8 @@ async function initializeAuth() {
     if (event === "SIGNED_OUT") { currentUser = null; character = null; showScreen("auth"); }
   });
 }
+window.__aincoreAppReady = true;
+if (typeof window.__aincoreSetDiagnostic === "function") {
+  window.__aincoreSetDiagnostic("Игровой скрипт запущен. Можно проверять регистрацию и вход.");
+}
 initializeAuth();
