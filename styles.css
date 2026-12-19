@@ -232,3 +232,17 @@
   .stat-row, .weapon-class-card { padding: 11px; }
   .stat-copy small { max-width: 210px; }
 }
+
+
+/* Experience and progression */
+.xp-panel { margin: 0 0 20px; padding: 16px; border: 1px solid var(--line); background: #11161e88; }
+.xp-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 11px; }
+.xp-heading strong { font-size: 14px; font-weight: 400; }
+.xp-heading span, .xp-panel > small { color: var(--muted); font: 11px Arial, sans-serif; }
+.xp-track { height: 10px; overflow: hidden; border: 1px solid #3a4351; background: #0c1016; }
+.xp-fill { height: 100%; background: linear-gradient(90deg, #8e7448, #d3b477); transition: width .2s ease; }
+.xp-panel > small { display: block; margin-top: 9px; }
+.xp-test { display: grid; gap: 9px; margin-top: 18px; padding: 15px; border: 1px dashed #515b6b; }
+.xp-test > strong { font-size: 13px; font-weight: 400; }
+.xp-test > span { color: var(--muted); font: 11px/1.5 Arial, sans-serif; }
+.xp-test-actions { display: flex; flex-wrap: wrap; gap: 8px; }
