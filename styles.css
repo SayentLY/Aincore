@@ -283,3 +283,14 @@
   .party-member-actions { justify-content:flex-start; }
   .party-add-row { flex-direction:column; }
 }
+
+
+/* Friends and social interactions prototype */
+.friend-add-panel { display:grid; gap:9px; padding:15px; border:1px dashed #515b6b; }
+.friend-add-panel > strong { font-size:13px; font-weight:400; }
+.friend-add-panel > span { color:var(--muted); font:11px/1.5 Arial,sans-serif; }
+.friend-card { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:8px; padding:13px; border:1px solid var(--line); background:#11161e88; }
+@media (max-width:700px) {
+  .friend-card { align-items:flex-start; flex-direction:column; }
+  .friend-card .party-member-actions { justify-content:flex-start; }
+}
