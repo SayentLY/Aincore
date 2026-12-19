@@ -112,6 +112,13 @@ function loadCharacter() {
 }
 
 function saveCharacter() {
+  if (character && character.party) {
+    const selfMember = character.party.members.find(member => member.id === "self");
+    if (selfMember) {
+      selfMember.name = character.name;
+      selfMember.level = character.level;
+    }
+  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(character));
   } catch (error) {
