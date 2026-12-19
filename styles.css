@@ -246,3 +246,14 @@
 .xp-test > strong { font-size: 13px; font-weight: 400; }
 .xp-test > span { color: var(--muted); font: 11px/1.5 Arial, sans-serif; }
 .xp-test-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+
+/* Inventory items and equipment actions */
+.inventory-item { align-items: center; }
+.inventory-item-copy { display: grid; gap: 5px; min-width: 0; }
+.inventory-item.equipped { border-color: var(--gold-soft); background: #c9a96a12; }
+.item-status { color: #d7bd87; font: 11px Arial, sans-serif; white-space: nowrap; }
+.item-warning { color: #c58b78; font: 10px/1.4 Arial, sans-serif; }
+.loot-test { display: grid; gap: 9px; margin-top: 20px; padding: 15px; border: 1px dashed #515b6b; }
+.loot-test > strong { font-size: 13px; font-weight: 400; }
+.loot-test > span { color: var(--muted); font: 11px/1.5 Arial, sans-serif; }
