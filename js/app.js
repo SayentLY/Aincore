@@ -185,6 +185,7 @@ async function createCharacter() {
     console.error(createError);
     return;
   }
+  try { await loadSocialData(); subscribeSocialRealtime(); } catch (socialLoadError) { socialError = socialLoadError.message || "Не удалось загрузить социальные данные."; console.error(socialLoadError); }
   saveCharacter();
   openGame("overview");
 }
@@ -456,7 +457,7 @@ document.getElementById("newGameButton").addEventListener("click", startCreation
 document.getElementById("continueButton").addEventListener("click", () => openGame("overview"));
 document.getElementById("createCharacterButton").addEventListener("click", createCharacter);
 document.getElementById("backHomeButton").addEventListener("click", () => showScreen("home"));
-document.getElementById("logoutButton").addEventListener("click", async () => { await supabaseClient.auth.signOut(); currentUser = null; character = null; showScreen("auth"); });
+document.getElementById("logoutButton").addEventListener("click", async () => { if (socialRealtime) { await supabaseClient.removeChannel(socialRealtime); socialRealtime = null; } await supabaseClient.auth.signOut(); currentUser = null; character = null; showScreen("auth"); });
 document.getElementById("characterName").addEventListener("keydown", event => {
   if (event.key === "Enter") createCharacter();
 });
