@@ -1,7 +1,9 @@
 const STORAGE_KEY = "aincore_prototype_character_v1";
 const SUPABASE_URL = "https://vrhcyewnowvrujxmvnmw.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OY2Q0g-wF6I1Di2ybrobtw_ccxvUEap";
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const supabase = window.supabase && typeof window.supabase.createClient === "function"
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+  : null;
 let currentUser = null;
 let saveTimer = null;
 let authBusy = false;
@@ -712,6 +714,7 @@ async function loadCloudCharacter() {
 }
 async function handleAuth(mode) {
   if (authBusy) return;
+  if (!supabase) { document.getElementById("authError").textContent = "Не загрузилась библиотека авторизации. Проверь подключение к интернету и обнови страницу."; return; }
   const email = document.getElementById("authEmail").value.trim();
   const password = document.getElementById("authPassword").value;
   const message = document.getElementById("authError");
@@ -733,6 +736,10 @@ document.getElementById("authForm").addEventListener("submit", event => { event.
 document.getElementById("registerButton").addEventListener("click", () => handleAuth("register"));
 async function initializeAuth() {
   showScreen("auth");
+  if (!supabase) {
+    document.getElementById("authError").textContent = "Не удалось подключить Supabase. Обнови страницу; если ошибка повторится, сообщи об этом разработчику.";
+    return;
+  }
   const { data, error } = await supabase.auth.getSession();
   if (error) { document.getElementById("authError").textContent = error.message; return; }
   if (data.session) { currentUser = data.session.user; await loadCloudCharacter(); }
