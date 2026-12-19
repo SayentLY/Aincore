@@ -50,6 +50,8 @@ function createFreshCharacter(name) {
     equippedWeapon: null,
     inventory: [],
     party: null,
+    friends: [],
+    friendRequests: [],
     createdAt: new Date().toISOString()
   };
 }
@@ -75,6 +77,8 @@ function normalizeCharacter(saved) {
     }))
   } : null;
   if (normalized.party && !normalized.party.members.some(member => member.id === normalized.party.leaderId)) normalized.party = null;
+  normalized.friends = Array.isArray(saved.friends) ? saved.friends.filter(friend => friend && typeof friend.id === "string" && typeof friend.name === "string").map(friend => ({ id: friend.id, name: friend.name.slice(0, 20), level: Number.isInteger(friend.level) && friend.level > 0 ? Math.min(friend.level, MAX_LEVEL) : 1 })) : [];
+  normalized.friendRequests = Array.isArray(saved.friendRequests) ? saved.friendRequests.filter(request => request && typeof request.id === "string" && typeof request.name === "string" && ["incoming", "outgoing"].includes(request.status)).map(request => ({ id: request.id, name: request.name.slice(0, 20), level: Number.isInteger(request.level) && request.level > 0 ? Math.min(request.level, MAX_LEVEL) : 1, status: request.status })) : [];
   normalized.equippedWeapon = saved.equippedWeapon && typeof saved.equippedWeapon === "object" ? saved.equippedWeapon : null;
   normalized.weaponClass = WEAPON_CLASSES.includes(saved.weaponClass) ? saved.weaponClass : null;
   return normalized;
@@ -230,6 +234,21 @@ function renderView(view) {
         </div>
       </div>`;
   }).join("") : "";
+  const friendCards = character.friends.map(friend => `
+    <div class="friend-card">
+      <div class="party-member-copy"><strong>${escapeHtml(friend.name)}</strong><small>Уровень ${friend.level}</small></div>
+      <div class="party-member-actions">
+        <button class="small-btn" data-friend-invite="${escapeHtml(friend.id)}" ${!character.party || character.party.leaderId !== "self" || character.party.members.some(member => member.id === friend.id) ? "disabled" : ""}>Пригласить в отряд</button>
+        <button class="small-btn danger-btn" data-friend-remove="${escapeHtml(friend.id)}">Удалить</button>
+      </div>
+    </div>`).join("");
+  const requestCards = character.friendRequests.map(request => `
+    <div class="friend-card">
+      <div class="party-member-copy"><strong>${escapeHtml(request.name)}</strong><small>Уровень ${request.level} · ${request.status === "incoming" ? "Входящий запрос" : "Исходящий запрос"}</small></div>
+      <div class="party-member-actions">
+        ${request.status === "incoming" ? `<button class="small-btn" data-friend-accept="${escapeHtml(request.id)}">Принять</button><button class="small-btn danger-btn" data-friend-decline="${escapeHtml(request.id)}">Отклонить</button>` : `<button class="small-btn danger-btn" data-friend-cancel="${escapeHtml(request.id)}">Отменить</button>`}
+      </div>
+    </div>`).join("");
   const views = {
     overview: `
       <h3 class="content-title">Добро пожаловать, ${safeName}</h3>
@@ -278,6 +297,21 @@ function renderView(view) {
         <button class="btn party-create" data-party-create>Создать отряд</button>
       `}
       <p class="notice party-notice">Пока это локальный прототип: состав отряда сохраняется только в этом браузере. Приглашения, принятие заявок и синхронизация между игроками появятся после подключения игрового сервера. Размер отряда пока не ограничен, поскольку правило ещё не определено.</p>
+    `,
+    friends: `
+      <h3 class="content-title">Друзья</h3>
+      <p class="content-subtitle">Список друзей и запросы на добавление.</p>
+      <div class="friend-add-panel">
+        <strong>Отправить запрос</strong>
+        <span>Введи имя тестового игрока. В текущей сборке запрос будет локальной демонстрацией, а не отправкой реальному аккаунту.</span>
+        <div class="party-add-row"><input id="friendNameInput" class="text-field" maxlength="20" placeholder="Имя игрока"><button class="small-btn" data-friend-send>Отправить</button></div>
+        <button class="small-btn" data-friend-test-incoming>Создать тестовый входящий запрос</button>
+      </div>
+      <div class="inventory-heading"><strong>Входящие и исходящие запросы</strong><span>${character.friendRequests.length}</span></div>
+      ${requestCards || '<div class="empty-state"><strong>Запросов нет</strong><p>Здесь будут отображаться запросы в друзья.</p></div>'}
+      <div class="inventory-heading"><strong>Мои друзья</strong><span>${character.friends.length}</span></div>
+      ${friendCards || '<div class="empty-state"><strong>Список друзей пуст</strong><p>Добавленные друзья будут отображаться здесь.</p></div>'}
+      <p class="notice party-notice">Друзья и запросы сейчас хранятся только в локальном сохранении браузера. Поиск реальных игроков, доставка запросов и синхронизация появятся после подключения сервера.</p>
     `,
     skills: `
       <h3 class="content-title">Навыки</h3>
@@ -409,6 +443,20 @@ document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
   button.addEventListener("click", () => renderView(button.dataset.view));
 });
 document.getElementById("viewContent").addEventListener("click", event => {
+  const friendSend = event.target.closest("[data-friend-send]");
+  if (friendSend) return sendFriendRequest();
+  const friendIncoming = event.target.closest("[data-friend-test-incoming]");
+  if (friendIncoming) return addTestIncomingFriendRequest();
+  const friendAccept = event.target.closest("[data-friend-accept]");
+  if (friendAccept) return acceptFriendRequest(friendAccept.dataset.friendAccept);
+  const friendDecline = event.target.closest("[data-friend-decline]");
+  if (friendDecline) return removeFriendRequest(friendDecline.dataset.friendDecline);
+  const friendCancel = event.target.closest("[data-friend-cancel]");
+  if (friendCancel) return removeFriendRequest(friendCancel.dataset.friendCancel);
+  const friendRemove = event.target.closest("[data-friend-remove]");
+  if (friendRemove) return removeFriend(friendRemove.dataset.friendRemove);
+  const friendInvite = event.target.closest("[data-friend-invite]");
+  if (friendInvite) return inviteFriendToParty(friendInvite.dataset.friendInvite);
   const partyCreate = event.target.closest("[data-party-create]");
   if (partyCreate) return createParty();
   const partyAdd = event.target.closest("[data-party-add]");
@@ -434,6 +482,59 @@ document.getElementById("viewContent").addEventListener("click", event => {
   const classButton = event.target.closest("[data-weapon-class]");
   if (classButton) chooseWeaponClass(classButton.dataset.weaponClass);
 });
+
+function sendFriendRequest() {
+  const input = document.getElementById("friendNameInput");
+  const name = input ? input.value.trim() : "";
+  if (name.length < 2 || name.toLowerCase() === character.name.toLowerCase()) return;
+  if (character.friends.some(friend => friend.name.toLowerCase() === name.toLowerCase())) return;
+  if (character.friendRequests.some(request => request.name.toLowerCase() === name.toLowerCase())) return;
+  character.friendRequests.push({ id: createItemId(), name, level: 1, status: "outgoing" });
+  saveCharacter();
+  renderView("friends");
+}
+
+function addTestIncomingFriendRequest() {
+  const name = "Тестовый игрок";
+  if (character.friends.some(friend => friend.name === name) || character.friendRequests.some(request => request.name === name)) return;
+  character.friendRequests.push({ id: createItemId(), name, level: 1, status: "incoming" });
+  saveCharacter();
+  renderView("friends");
+}
+
+function acceptFriendRequest(requestId) {
+  const request = character.friendRequests.find(entry => entry.id === requestId && entry.status === "incoming");
+  if (!request) return;
+  character.friends.push({ id: request.id, name: request.name, level: request.level });
+  character.friendRequests = character.friendRequests.filter(entry => entry.id !== requestId);
+  saveCharacter();
+  renderView("friends");
+}
+
+function removeFriendRequest(requestId) {
+  character.friendRequests = character.friendRequests.filter(entry => entry.id !== requestId);
+  saveCharacter();
+  renderView("friends");
+}
+
+function removeFriend(friendId) {
+  character.friends = character.friends.filter(friend => friend.id !== friendId);
+  if (character.party && character.party.members.some(member => member.id === friendId)) {
+    character.party.members = character.party.members.filter(member => member.id !== friendId);
+    if (!character.party.members.length) character.party = null;
+  }
+  saveCharacter();
+  renderView("friends");
+}
+
+function inviteFriendToParty(friendId) {
+  if (!character.party || character.party.leaderId !== "self") return;
+  const friend = character.friends.find(entry => entry.id === friendId);
+  if (!friend || character.party.members.some(member => member.id === friendId)) return;
+  character.party.members.push({ id: friend.id, name: friend.name, level: friend.level });
+  saveCharacter();
+  renderView("friends");
+}
 
 function createParty() {
   if (character.party) return;
