@@ -36,6 +36,7 @@ const screens = {
 let character = loadCharacter();
 let currentView = "overview";
 let currentChatChannel = "general";
+let currentInventoryFilter = "all";
 
 function createFreshCharacter(name) {
   const stats = {};
@@ -89,7 +90,8 @@ function normalizeCharacter(saved) {
 
 function normalizeItem(item) {
   if (!item || typeof item !== "object" || typeof item.name !== "string") return null;
-  const type = item.type === "weapon" ? "weapon" : "misc";
+  const allowedTypes = ["weapon", "armor", "accessory", "consumable", "material"];
+  const type = allowedTypes.includes(item.type) ? item.type : "material";
   return {
     id: typeof item.id === "string" ? item.id : createItemId(),
     type,
@@ -205,11 +207,13 @@ function renderView(view) {
     </div>`;
 
   const equippedWeapon = getEquippedWeapon();
-  const inventoryItems = character.inventory.map(item => {
+  const inventoryTypeNames = { weapon: "Оружие", armor: "Броня", accessory: "Аксессуар", consumable: "Расходник", material: "Материал" };
+  const filteredInventory = currentInventoryFilter === "all" ? character.inventory : character.inventory.filter(item => item.type === currentInventoryFilter);
+  const inventoryItems = filteredInventory.map(item => {
     const isEquipped = equippedWeapon && equippedWeapon.id === item.id;
     const itemDetails = item.type === "weapon"
       ? `Оружие · ${escapeHtml(item.weaponClass || "Класс не указан")} · редкость ${escapeHtml(item.rarity)}`
-      : `Предмет · редкость ${escapeHtml(item.rarity)}`;
+      : `${inventoryTypeNames[item.type] || "Предмет"} · редкость ${escapeHtml(item.rarity)}`;
     const action = item.type === "weapon"
       ? (isEquipped
           ? '<span class="item-status">Экипировано</span>'
@@ -220,7 +224,7 @@ function renderView(view) {
     return `
       <div class="inventory-item ${isEquipped ? "equipped" : ""}">
         <div class="inventory-item-copy"><strong>${escapeHtml(item.name)}</strong><small>${itemDetails}</small>${classWarning}</div>
-        ${action}
+        <div class="inventory-item-actions">${action}<button class="small-btn danger-btn" data-delete-item="${escapeHtml(item.id)}">Удалить</button></div>
       </div>`;
   }).join("");
 
@@ -364,14 +368,18 @@ function renderView(view) {
         <div><small>Экипированное оружие</small><strong>${equippedWeapon ? escapeHtml(equippedWeapon.name) : "Пусто"}</strong></div>
         <span class="slot-mark">1 / 1</span>
       </div>
-      <div class="inventory-heading"><strong>Предметы</strong><span>${character.inventory.length} шт.</span></div>
-      ${character.inventory.length ? inventoryItems : '<div class="empty-state"><strong>Инвентарь пуст</strong><p>Полученные предметы будут появляться здесь.</p></div>'}
+      <div class="inventory-heading"><strong>Предметы</strong><span>${filteredInventory.length} из ${character.inventory.length} шт.</span></div>
+      <div class="inventory-filters">${[["all","Все"],["weapon","Оружие"],["armor","Броня"],["accessory","Аксессуары"],["consumable","Расходники"],["material","Материалы"]].map(([type,label]) => `<button class="small-btn ${currentInventoryFilter === type ? "channel-active" : ""}" data-inventory-filter="${type}">${label}</button>`).join("")}</div>
+      ${filteredInventory.length ? inventoryItems : '<div class="empty-state"><strong>Предметов в этой категории нет</strong><p>Попробуй выбрать другую категорию или получи тестовый предмет.</p></div>'}
       <div class="loot-test">
         <strong>Тестовое получение предметов</strong>
         <span>Временные кнопки для проверки инвентаря. Эти предметы не являются частью финального игрового лута.</span>
         <div class="xp-test-actions">
           <button class="small-btn" data-loot-weapon ${character.weaponClass ? "" : "disabled"}>Получить оружие</button>
-          <button class="small-btn" data-loot-misc>Получить предмет</button>
+          <button class="small-btn" data-loot-misc>Получить материал</button>
+          <button class="small-btn" data-loot-consumable>Получить расходник</button>
+          <button class="small-btn" data-loot-armor>Получить броню</button>
+          <button class="small-btn" data-loot-accessory>Получить аксессуар</button>
         </div>
         ${character.weaponClass ? "" : '<small class="item-warning">Сначала выбери специализацию, чтобы получить тестовое оружие.</small>'}
       </div>
@@ -434,14 +442,24 @@ function addTestWeapon() {
   renderView("inventory");
 }
 
-function addTestMiscItem() {
+function addTestMiscItem(type = "material") {
+  const itemNames = { material: "Тестовый материал", consumable: "Тестовое зелье", armor: "Тестовая броня", accessory: "Тестовый аксессуар" };
   character.inventory.push({
     id: createItemId(),
-    type: "misc",
-    name: "Тестовый предмет",
+    type,
+    name: itemNames[type] || "Тестовый предмет",
     rarity: "E",
     weaponClass: null
   });
+  saveCharacter();
+  renderView("inventory");
+}
+
+function deleteInventoryItem(itemId) {
+  const item = character.inventory.find(entry => entry.id === itemId);
+  if (!item) return;
+  character.inventory = character.inventory.filter(entry => entry.id !== itemId);
+  if (character.equippedWeapon && character.equippedWeapon.id === itemId) character.equippedWeapon = null;
   saveCharacter();
   renderView("inventory");
 }
@@ -485,6 +503,10 @@ document.getElementById("viewContent").addEventListener("submit", event => {
   }
 });
 document.getElementById("viewContent").addEventListener("click", event => {
+  const inventoryFilter = event.target.closest("[data-inventory-filter]");
+  if (inventoryFilter) { currentInventoryFilter = inventoryFilter.dataset.inventoryFilter; return renderView("inventory"); }
+  const deleteItem = event.target.closest("[data-delete-item]");
+  if (deleteItem) return deleteInventoryItem(deleteItem.dataset.deleteItem);
   const chatChannel = event.target.closest("[data-chat-channel]");
   if (chatChannel) {
     currentChatChannel = chatChannel.dataset.chatChannel;
@@ -521,7 +543,13 @@ document.getElementById("viewContent").addEventListener("click", event => {
   const lootWeaponButton = event.target.closest("[data-loot-weapon]");
   if (lootWeaponButton) return addTestWeapon();
   const lootMiscButton = event.target.closest("[data-loot-misc]");
-  if (lootMiscButton) return addTestMiscItem();
+  if (lootMiscButton) return addTestMiscItem("material");
+  const lootConsumable = event.target.closest("[data-loot-consumable]");
+  if (lootConsumable) return addTestMiscItem("consumable");
+  const lootArmor = event.target.closest("[data-loot-armor]");
+  if (lootArmor) return addTestMiscItem("armor");
+  const lootAccessory = event.target.closest("[data-loot-accessory]");
+  if (lootAccessory) return addTestMiscItem("accessory");
   const equipButton = event.target.closest("[data-equip-item]");
   if (equipButton) return equipInventoryItem(equipButton.dataset.equipItem);
   const xpButton = event.target.closest("[data-add-xp]");
