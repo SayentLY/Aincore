@@ -64,10 +64,31 @@ function normalizeCharacter(saved) {
   else normalized.experience = Math.min(normalized.experience, experienceToNextLevel(normalized.level) - 1);
   normalized.statPoints = Number.isInteger(saved.statPoints) && saved.statPoints >= 0 ? saved.statPoints : 0;
   normalized.stats = { ...fresh.stats, ...(saved.stats || {}) };
-  normalized.inventory = Array.isArray(saved.inventory) ? saved.inventory : [];
-  normalized.equippedWeapon = saved.equippedWeapon || null;
+  normalized.inventory = Array.isArray(saved.inventory) ? saved.inventory.map(normalizeItem).filter(Boolean) : [];
+  normalized.equippedWeapon = saved.equippedWeapon && typeof saved.equippedWeapon === "object" ? saved.equippedWeapon : null;
   normalized.weaponClass = WEAPON_CLASSES.includes(saved.weaponClass) ? saved.weaponClass : null;
   return normalized;
+}
+
+function normalizeItem(item) {
+  if (!item || typeof item !== "object" || typeof item.name !== "string") return null;
+  const type = item.type === "weapon" ? "weapon" : "misc";
+  return {
+    id: typeof item.id === "string" ? item.id : createItemId(),
+    type,
+    name: item.name,
+    rarity: RARITIES.includes(item.rarity) ? item.rarity : "E",
+    weaponClass: type === "weapon" && WEAPON_CLASSES.includes(item.weaponClass) ? item.weaponClass : null
+  };
+}
+
+function createItemId() {
+  return `item-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function getEquippedWeapon() {
+  if (!character.equippedWeapon) return null;
+  return character.equippedWeapon;
 }
 
 function loadCharacter() {
@@ -159,6 +180,26 @@ function renderView(view) {
       <small>${character.level >= MAX_LEVEL ? "Достигнут временный предел уровня." : `До следующего уровня: ${xpRequired - character.experience} XP`}</small>
     </div>`;
 
+  const equippedWeapon = getEquippedWeapon();
+  const inventoryItems = character.inventory.map(item => {
+    const isEquipped = equippedWeapon && equippedWeapon.id === item.id;
+    const itemDetails = item.type === "weapon"
+      ? `Оружие · ${escapeHtml(item.weaponClass || "Класс не указан")} · редкость ${escapeHtml(item.rarity)}`
+      : `Предмет · редкость ${escapeHtml(item.rarity)}`;
+    const action = item.type === "weapon"
+      ? (isEquipped
+          ? '<span class="item-status">Экипировано</span>'
+          : `<button class="small-btn" data-equip-item="${escapeHtml(item.id)}" ${character.weaponClass !== item.weaponClass ? "disabled" : ""}>Экипировать</button>`)
+      : '<span class="item-status">Не экипируется</span>';
+    const classWarning = item.type === "weapon" && character.weaponClass !== item.weaponClass
+      ? '<small class="item-warning">Не соответствует выбранной специализации</small>' : "";
+    return `
+      <div class="inventory-item ${isEquipped ? "equipped" : ""}">
+        <div class="inventory-item-copy"><strong>${escapeHtml(item.name)}</strong><small>${itemDetails}</small>${classWarning}</div>
+        ${action}
+      </div>`;
+  }).join("");
+
   const views = {
     overview: `
       <h3 class="content-title">Добро пожаловать, ${safeName}</h3>
@@ -169,7 +210,7 @@ function renderView(view) {
         <div class="info-card"><small>Уровень персонажа</small><strong>${character.level}</strong></div>
         <div class="info-card"><small>Очки характеристик</small><strong>${character.statPoints}</strong></div>
         <div class="info-card"><small>Класс оружия</small><strong>${character.weaponClass || "Не выбран"}</strong></div>
-        <div class="info-card"><small>Экипированное оружие</small><strong>${character.equippedWeapon ? escapeHtml(character.equippedWeapon.name) : "Нет"}</strong></div>
+        <div class="info-card"><small>Экипированное оружие</small><strong>${equippedWeapon ? escapeHtml(equippedWeapon.name) : "Нет"}</strong></div>
       </div>
       <p class="notice" style="margin-top:16px">Это ранняя браузерная сборка. Персонаж и его базовые данные сохраняются в браузере на этом устройстве. Сетевое сохранение и многопользовательский режим пока не подключены.</p>
     `,
@@ -200,11 +241,20 @@ function renderView(view) {
       <h3 class="content-title">Инвентарь</h3>
       <p class="content-subtitle">Предметы персонажа и экипировка.</p>
       <div class="equipment-slot">
-        <div><small>Экипированное оружие</small><strong>${character.equippedWeapon ? escapeHtml(character.equippedWeapon.name) : "Пусто"}</strong></div>
+        <div><small>Экипированное оружие</small><strong>${equippedWeapon ? escapeHtml(equippedWeapon.name) : "Пусто"}</strong></div>
         <span class="slot-mark">1 / 1</span>
       </div>
-      <div class="inventory-heading"><strong>Предметы</strong><span>${character.inventory.length} предметов</span></div>
-      ${character.inventory.length ? character.inventory.map(item => `<div class="inventory-item"><strong>${escapeHtml(item.name || "Предмет")}</strong><small>${escapeHtml(item.rarity || "E")}</small></div>`).join("") : '<div class="empty-state"><strong>Инвентарь пуст</strong><p>Найденные и полученные предметы будут появляться здесь. Во время боя менять экипированное оружие будет нельзя.</p></div>'}
+      <div class="inventory-heading"><strong>Предметы</strong><span>${character.inventory.length} шт.</span></div>
+      ${character.inventory.length ? inventoryItems : '<div class="empty-state"><strong>Инвентарь пуст</strong><p>Полученные предметы будут появляться здесь.</p></div>'}
+      <div class="loot-test">
+        <strong>Тестовое получение предметов</strong>
+        <span>Временные кнопки для проверки инвентаря. Эти предметы не являются частью финального игрового лута.</span>
+        <div class="xp-test-actions">
+          <button class="small-btn" data-loot-weapon ${character.weaponClass ? "" : "disabled"}>Получить оружие</button>
+          <button class="small-btn" data-loot-misc>Получить предмет</button>
+        </div>
+        ${character.weaponClass ? "" : '<small class="item-warning">Сначала выбери специализацию, чтобы получить тестовое оружие.</small>'}
+      </div>
     `
   };
 
@@ -243,6 +293,47 @@ function allocateStat(statId) {
   renderView("character");
 }
 
+function addTestWeapon() {
+  if (!character.weaponClass) return;
+  const names = {
+    "Двуручный меч": "Учебный двуручный меч",
+    "Рапира": "Учебная рапира",
+    "Катана": "Учебная катана",
+    "Молот": "Учебный молот",
+    "Одноручный меч": "Учебный одноручный меч",
+    "Копьё": "Учебное копьё"
+  };
+  character.inventory.push({
+    id: createItemId(),
+    type: "weapon",
+    name: names[character.weaponClass],
+    rarity: "E",
+    weaponClass: character.weaponClass
+  });
+  saveCharacter();
+  renderView("inventory");
+}
+
+function addTestMiscItem() {
+  character.inventory.push({
+    id: createItemId(),
+    type: "misc",
+    name: "Тестовый предмет",
+    rarity: "E",
+    weaponClass: null
+  });
+  saveCharacter();
+  renderView("inventory");
+}
+
+function equipInventoryItem(itemId) {
+  const item = character.inventory.find(entry => entry.id === itemId);
+  if (!item || item.type !== "weapon" || item.weaponClass !== character.weaponClass) return;
+  character.equippedWeapon = { ...item };
+  saveCharacter();
+  renderView("inventory");
+}
+
 function chooseWeaponClass(className) {
   if (!WEAPON_CLASSES.includes(className) || character.weaponClass) return;
   character.weaponClass = className;
@@ -268,6 +359,12 @@ document.querySelectorAll(".nav-btn[data-view]").forEach(button => {
   button.addEventListener("click", () => renderView(button.dataset.view));
 });
 document.getElementById("viewContent").addEventListener("click", event => {
+  const lootWeaponButton = event.target.closest("[data-loot-weapon]");
+  if (lootWeaponButton) return addTestWeapon();
+  const lootMiscButton = event.target.closest("[data-loot-misc]");
+  if (lootMiscButton) return addTestMiscItem();
+  const equipButton = event.target.closest("[data-equip-item]");
+  if (equipButton) return equipInventoryItem(equipButton.dataset.equipItem);
   const xpButton = event.target.closest("[data-add-xp]");
   if (xpButton) return gainExperience(Number(xpButton.dataset.addXp));
   const statButton = event.target.closest("[data-add-stat]");
