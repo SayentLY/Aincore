@@ -323,3 +323,13 @@
 .inventory-filters { display:flex; flex-wrap:wrap; gap:7px; margin:12px 0 14px; }
 .inventory-item-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
 @media (max-width:700px) { .inventory-item { align-items:flex-start; flex-direction:column; } .inventory-item-actions { justify-content:flex-start; } }
+
+
+/* Account authentication */
+.auth-screen { display: grid; place-items: center; padding: 28px 16px; }
+.auth-panel { width: min(100%, 460px); padding: clamp(22px, 5vw, 38px); }
+.auth-title { margin: 14px 0 8px; font-size: 48px; letter-spacing: .12em; }
+.auth-panel .page-description { margin-bottom: 24px; }
+.auth-password-label { margin-top: 18px; }
+.auth-actions { display: grid; gap: 10px; margin-top: 18px; }
+.auth-actions .btn { width: 100%; }
