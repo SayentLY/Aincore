@@ -376,7 +376,7 @@ function renderView(view) {
       <p class="content-subtitle">Навыки персонажа и Sword Skills выбранного класса.</p>
       <div class="empty-state">
         <strong>${character.weaponClass ? character.weaponClass : "Класс оружия не выбран"}</strong>
-        <p>${character.weaponClass ? "Набор Sword Skills этого класса будет отображаться здесь. Навыки будут открываться по мере развития мастерства." : "Сначала выбери специализацию оружия. После этого здесь появятся связанные с ней навыки."}</p>
+        <p>${character.weaponClass ? "Для этого класса пока нет открытых навыков." : "Сначала выбери специализацию оружия. После этого здесь появятся связанные с ней навыки."}</p>
       </div>
     `,
     inventory: `
