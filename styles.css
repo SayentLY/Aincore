@@ -333,3 +333,47 @@
 .auth-password-label { margin-top: 18px; }
 .auth-actions { display: grid; gap: 10px; margin-top: 18px; }
 .auth-actions .btn { width: 100%; }
+
+
+/* Battle screen layout */
+.battle-screen { display: grid; gap: 20px; }
+.battle-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.battle-heading .content-title { margin-bottom: 0; }
+.battle-round { padding: 7px 10px; border: 1px solid #76634466; color: #d9c18e; background: #c9a96a0d; font: 10px Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.battle-arena { padding: clamp(12px, 2.5vw, 22px); border: 1px solid #394252; background: radial-gradient(ellipse at 50% 48%, #303744 0, #1b222c 65%, #171c24 100%); }
+.battle-side { min-width: 0; }
+.battle-side-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; color: #e5d4ae; font: 12px Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.battle-side-heading small { color: #8994a4; font-size: 10px; letter-spacing: .04em; }
+.battle-units { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: clamp(8px, 1.5vw, 14px); }
+.battle-unit { flex: 1 1 125px; width: min(100%, 160px); max-width: 180px; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 12px 9px; border: 1px solid #596273; background: linear-gradient(160deg, #252d39, #171d26); }
+.enemy-unit { border-color: #86545488; background: linear-gradient(160deg, #38282d, #1d2029); }
+.ally-unit { border-color: #637d9a88; }
+.ally-unit.is-self { border-color: #c9a96a; box-shadow: inset 0 0 0 1px #c9a96a33; }
+.battle-avatar { width: 44px; height: 44px; display: grid; place-items: center; margin-bottom: 9px; border: 1px solid #758196; border-radius: 50%; background: #313c4c; color: #f0e4ca; font: 19px Georgia, serif; }
+.enemy-avatar { border-color: #a66a6a; background: #4a3035; }
+.battle-unit strong { max-width: 100%; overflow-wrap: anywhere; color: #edf0f4; font-size: 13px; font-weight: 400; }
+.battle-unit > small { margin-top: 5px; color: #9ca7b6; font: 10px/1.4 Arial, sans-serif; }
+.battle-hp { width: 100%; height: 5px; margin-top: 12px; overflow: hidden; background: #090c11; }
+.battle-hp span { display: block; width: 100%; height: 100%; background: #718d75; }
+.enemy-unit .battle-hp span { background: #a45f62; }
+.battle-unit .battle-hp-label { margin-top: 5px; }
+.battle-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: #bca477; font: 10px Arial, sans-serif; letter-spacing: .25em; }
+.battle-divider::before, .battle-divider::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #796746, transparent); }
+.battle-actions { padding: 16px; border: 1px solid #3a4351; background: #141922; }
+.battle-actions-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.battle-actions-heading strong, .battle-actions-heading small { display: block; }
+.battle-actions-heading strong { color: #e8d7b4; font-size: 15px; font-weight: 400; }
+.battle-actions-heading small { margin-top: 4px; color: #8994a4; font: 10px Arial, sans-serif; }
+.battle-turn-state { color: #8994a4; font: 10px Arial, sans-serif; }
+.battle-action-buttons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.battle-action { min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border: 1px solid #454f5e; background: #202733; color: #dce1e8; font: 11px Arial, sans-serif; }
+.battle-action:disabled { opacity: .68; cursor: default; }
+.action-symbol { color: #d2b77e; font-size: 21px; }
+.battle-notice { margin: 13px 0 0; color: #818c9b; font: 11px/1.5 Arial, sans-serif; }
+@media (max-width: 560px) {
+  .battle-heading { align-items: flex-start; flex-direction: column; }
+  .battle-unit { flex-basis: 105px; padding: 10px 6px; }
+  .battle-avatar { width: 38px; height: 38px; }
+  .battle-action-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .battle-action { min-height: 66px; }
+}
