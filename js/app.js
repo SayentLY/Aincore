@@ -4,6 +4,11 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_OY2Q0g-wF6I1Di2ybrobtw_ccxvUEap
 const supabaseClient = window.supabase && typeof window.supabase.createClient === "function"
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
   : null;
+const telegramWebApp = window.Telegram && window.Telegram.WebApp;
+if (telegramWebApp) {
+  telegramWebApp.ready();
+  telegramWebApp.expand();
+}
 let currentUser = null;
 let saveTimer = null;
 let authBusy = false;
@@ -698,6 +703,59 @@ async function loadCloudCharacter() {
   character = null;
   startCreation();
 }
+async function authenticateWithTelegram() {
+  const message = document.getElementById(currentUser ? "telegramLinkStatus" : "authError");
+  if (message) message.textContent = "";
+  if (!supabaseClient) {
+    if (message) message.textContent = "Не удалось подключить авторизацию. Обнови страницу.";
+    return;
+  }
+  const telegram = window.Telegram && window.Telegram.WebApp;
+  const initData = telegram && telegram.initData;
+  if (!initData) {
+    if (message) message.textContent = "Открой Aincore через Telegram, чтобы использовать этот способ входа.";
+    return;
+  }
+  if (telegram.ready) telegram.ready();
+  if (telegram.expand) telegram.expand();
+
+  const button = document.getElementById(currentUser ? "linkTelegramButton" : "telegramLoginButton");
+  if (button) button.disabled = true;
+  try {
+    const { data, error } = await supabaseClient.functions.invoke("telegram-auth", {
+      body: { initData }
+    });
+    if (error) {
+      let detail = error.message || "Не удалось выполнить вход через Telegram.";
+      try {
+        const context = error.context;
+        if (context && typeof context.json === "function") {
+          const body = await context.json();
+          if (body && body.error) detail = body.error;
+        }
+      } catch (_) {}
+      throw new Error(detail);
+    }
+    if (data && data.linked) {
+      if (message) message.textContent = "Telegram успешно привязан к этому аккаунту.";
+      return;
+    }
+    if (!data || !data.token_hash) throw new Error("Сервер не вернул данные для входа.");
+    const { data: authData, error: authError } = await supabaseClient.auth.verifyOtp({
+      token_hash: data.token_hash,
+      type: data.type || "magiclink"
+    });
+    if (authError) throw authError;
+    currentUser = authData.user;
+    if (!currentUser) throw new Error("Supabase не вернул аккаунт пользователя.");
+    await loadCloudCharacter();
+  } catch (error) {
+    if (message) message.textContent = error.message || "Ошибка входа через Telegram.";
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 async function handleAuth(mode) {
   if (authBusy) return;
   if (!supabaseClient) { document.getElementById("authError").textContent = "Не загрузилась библиотека авторизации. Проверь подключение к интернету и обнови страницу."; return; }
@@ -720,6 +778,8 @@ async function handleAuth(mode) {
 }
 document.getElementById("authForm").addEventListener("submit", event => { event.preventDefault(); handleAuth("login"); });
 document.getElementById("registerButton").addEventListener("click", () => handleAuth("register"));
+document.getElementById("telegramLoginButton").addEventListener("click", authenticateWithTelegram);
+document.getElementById("linkTelegramButton").addEventListener("click", authenticateWithTelegram);
 async function initializeAuth() {
   showScreen("auth");
   if (!supabaseClient) {
