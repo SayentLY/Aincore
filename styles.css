@@ -525,3 +525,59 @@ body.in-battle .battle-notice { margin-top: 10px; }
   body.in-battle .battle-action { min-height: 58px; }
   body.in-battle .battle-notice { font-size: 9px; }
 }
+
+
+/* Battle controls: compact utility row above the three main actions */
+body.in-battle .battle-actions {
+  padding-top: 12px;
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
+}
+.battle-action-groups {
+  width: min(100%, 1100px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.battle-utility-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.battle-primary-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.battle-action.battle-utility {
+  min-height: 38px;
+  flex-direction: row;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 3px;
+  background: #252d39c9;
+  border-color: #626d7b;
+  font-size: 11px;
+}
+.battle-action.battle-utility .action-symbol { font-size: 15px; }
+.battle-action.battle-primary {
+  min-height: 66px;
+  flex-direction: row;
+  gap: 10px;
+  border-radius: 3px;
+  border-color: #92794f;
+  background: linear-gradient(180deg, #343b46, #1b222c);
+  color: #f0e4ca;
+  font-size: 13px;
+  letter-spacing: .04em;
+}
+.battle-action.battle-primary .action-symbol { font-size: 22px; }
+body.in-battle .battle-actions-heading { margin-bottom: 9px; }
+body.in-battle .battle-notice { margin-top: 8px; }
+@media (max-width: 600px) {
+  .battle-action-groups { gap: 7px; }
+  .battle-utility-buttons, .battle-primary-buttons { gap: 6px; }
+  .battle-action.battle-utility { min-height: 34px; padding: 5px 4px; gap: 5px; font-size: 10px; }
+  .battle-action.battle-primary { min-height: 56px; gap: 6px; font-size: 11px; }
+  .battle-action.battle-primary .action-symbol { font-size: 19px; }
+}
