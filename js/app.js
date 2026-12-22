@@ -341,12 +341,17 @@ function renderView(view) {
         </div>
         <section class="battle-actions">
           <div class="battle-actions-heading"><div><strong>Твои действия</strong><small>Один ход — одно действие</small></div><span class="battle-turn-state">Ожидание боя</span></div>
-          <div class="battle-action-buttons">
-            <button class="battle-action" disabled><span class="action-symbol">⚔</span><span>Атака</span></button>
-            <button class="battle-action" disabled><span class="action-symbol">✦</span><span>Навык</span></button>
-            <button class="battle-action" disabled><span class="action-symbol">✚</span><span>Зелье</span></button>
-            <button class="battle-action" disabled><span class="action-symbol">◆</span><span>Камень</span></button>
-            <button class="battle-action" disabled><span class="action-symbol">◈</span><span>Защита</span></button>
+          <div class="battle-action-groups">
+            <div class="battle-utility-buttons">
+              <button class="battle-action battle-utility" disabled><span class="action-symbol">◈</span><span>Защита</span></button>
+              <button class="battle-action battle-utility" disabled><span class="action-symbol">✚</span><span>Зелье</span></button>
+              <button class="battle-action battle-utility" disabled><span class="action-symbol">◆</span><span>Камни</span></button>
+            </div>
+            <div class="battle-primary-buttons">
+              <button class="battle-action battle-primary" disabled><span class="action-symbol">⚔</span><span>Атака</span></button>
+              <button class="battle-action battle-primary" disabled><span class="action-symbol">✦</span><span>Скилл 1</span></button>
+              <button class="battle-action battle-primary" disabled><span class="action-symbol">✧</span><span>Скилл 2</span></button>
+            </div>
           </div>
           <p class="battle-notice">Это первый макет расположения. Бой ещё не запущен; HP, эффекты, цели и действия будут подключены на следующих этапах.</p>
         </section>
