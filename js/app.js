@@ -43,7 +43,8 @@ const screens = {
   auth: document.getElementById("authScreen"),
   home: document.getElementById("homeScreen"),
   create: document.getElementById("createScreen"),
-  game: document.getElementById("gameScreen")
+  game: document.getElementById("gameScreen"),
+  battle: document.getElementById("battleScreen")
 };
 
 let character = null;
@@ -156,6 +157,7 @@ function showScreen(name) {
   Object.entries(screens).forEach(([key, element]) => {
     element.classList.toggle("hidden", key !== name);
   });
+  document.body.classList.toggle("in-battle", name === "battle");
 }
 
 function startCreation() {
@@ -192,6 +194,7 @@ async function createCharacter() {
 
 function openGame(view) {
   if (!character) return startCreation();
+  document.getElementById("gameContentPanel").appendChild(document.getElementById("viewContent"));
   document.getElementById("sidebarName").textContent = character.name;
   document.getElementById("sidebarLevel").textContent = `Уровень ${character.level} / ${MAX_LEVEL}`;
   showScreen("game");
@@ -280,6 +283,10 @@ function renderView(view) {
         <div class="info-card"><small>Класс оружия</small><strong>${character.weaponClass || "Не выбран"}</strong></div>
         <div class="info-card"><small>Экипированное оружие</small><strong>${equippedWeapon ? escapeHtml(equippedWeapon.name) : "Нет"}</strong></div>
       </div>
+      <div class="dungeon-entry-card">
+        <div><strong>Готов отправиться в подземелье?</strong><p>Бой откроется на отдельном полноэкранном экране.</p></div>
+        <button class="btn" data-enter-dungeon>Войти в подземелье</button>
+      </div>
       <p class="notice" style="margin-top:16px">Это ранняя браузерная сборка. Персонаж и его базовые данные сохраняются в браузере на этом устройстве. Сетевое сохранение и многопользовательский режим пока не подключены.</p>
     `,
     character: `
@@ -301,7 +308,7 @@ function renderView(view) {
       <div class="battle-screen">
         <div class="battle-heading">
           <div><div class="eyebrow">Dungeon encounter</div><h3 class="content-title">Подземелье</h3></div>
-          <span class="battle-round">Макет боевого экрана</span>
+          <button class="small-btn battle-exit" data-exit-dungeon>Покинуть подземелье</button>
         </div>
         <div class="battle-arena">
           <section class="battle-side battle-enemies">
@@ -519,6 +526,18 @@ document.getElementById("viewContent").addEventListener("submit", event => {
   }
 });
 document.getElementById("viewContent").addEventListener("click", event => {
+  if (event.target.closest("[data-enter-dungeon]")) {
+    document.getElementById("battleContent").appendChild(document.getElementById("viewContent"));
+    showScreen("battle");
+    renderView("dungeon");
+    return;
+  }
+  if (event.target.closest("[data-exit-dungeon]")) {
+    document.getElementById("gameContentPanel").appendChild(document.getElementById("viewContent"));
+    showScreen("game");
+    openGame("overview");
+    return;
+  }
   const inventoryFilter = event.target.closest("[data-inventory-filter]");
   if (inventoryFilter) { currentInventoryFilter = inventoryFilter.dataset.inventoryFilter; return renderView("inventory"); }
   const deleteItem = event.target.closest("[data-delete-item]");
