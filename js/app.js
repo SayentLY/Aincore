@@ -287,15 +287,12 @@ function renderView(view) {
         <div><strong>Готов отправиться в подземелье?</strong><p>Бой откроется на отдельном полноэкранном экране.</p></div>
         <button class="btn" data-enter-dungeon>Войти в подземелье</button>
       </div>
-      <p class="notice" style="margin-top:16px">Это ранняя браузерная сборка. Персонаж и его базовые данные сохраняются в браузере на этом устройстве. Сетевое сохранение и многопользовательский режим пока не подключены.</p>
     `,
     character: `
       <h3 class="content-title">Персонаж</h3>
       <p class="content-subtitle">Уровень ${character.level} / ${MAX_LEVEL} · Свободные очки характеристик: <strong>${character.statPoints}</strong></p>
       ${xpPanel}
       <div class="stat-list">${statRows}</div>
-      <p class="notice" style="margin-top:16px">При каждом повышении уровня все семь характеристик автоматически увеличиваются на 1 уровень. Дополнительно игрок получает 3 очка для свободного распределения. Формулы влияния характеристик на бой будут добавлены отдельно.</p>
-      <div class="xp-test"><strong>Временная проверка опыта</strong><span>Эти кнопки нужны только для тестирования прокачки. Позже опыт будет начисляться за игровые действия.</span><div class="xp-test-actions"><button class="small-btn" data-add-xp="10" ${character.level >= MAX_LEVEL ? "disabled" : ""}>+10 XP</button><button class="small-btn" data-add-xp="50" ${character.level >= MAX_LEVEL ? "disabled" : ""}>+50 XP</button><button class="small-btn" data-add-xp="100" ${character.level >= MAX_LEVEL ? "disabled" : ""}>+100 XP</button></div></div>
     `,
     weapon: `
       <h3 class="content-title">Специализация оружия</h3>
@@ -318,9 +315,6 @@ function renderView(view) {
                 <article class="battle-unit enemy-unit">
                   <div class="battle-avatar enemy-avatar">${["G","W","S"][i]}</div>
                   <strong>${name}</strong>
-                  <small>Монстр · параметры TBD</small>
-                  <div class="battle-hp"><span></span></div>
-                  <small class="battle-hp-label">HP не задано</small>
                 </article>`).join("")}
             </div>
           </section>
@@ -333,14 +327,12 @@ function renderView(view) {
                   <div class="battle-avatar ally-avatar">${escapeHtml(member.name.slice(0,1).toUpperCase())}</div>
                   <strong>${escapeHtml(member.name)}</strong>
                   <small>Уровень ${member.level}${member.id===currentUser.id?" · Вы":""}</small>
-                  <div class="battle-hp"><span></span></div>
-                  <small class="battle-hp-label">HP не задано</small>
                 </article>`).join("")}
             </div>
           </section>
         </div>
         <section class="battle-actions">
-          <div class="battle-actions-heading"><div><strong>Твои действия</strong><small>Один ход — одно действие</small></div><span class="battle-turn-state">Ожидание боя</span></div>
+          <div class="battle-actions-heading"><strong>Твои действия</strong><small>Один ход — одно действие</small></div>
           <div class="battle-action-groups">
             <div class="battle-utility-buttons">
               <button class="battle-action battle-utility" disabled><span class="action-symbol">◈</span><span>Защита</span></button>
@@ -353,7 +345,6 @@ function renderView(view) {
               <button class="battle-action battle-primary" disabled><span class="action-symbol">✧</span><span>Скилл 2</span></button>
             </div>
           </div>
-          <p class="battle-notice">Это первый макет расположения. Бой ещё не запущен; HP, эффекты, цели и действия будут подключены на следующих этапах.</p>
         </section>
       </div>
     `,
