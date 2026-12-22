@@ -592,3 +592,15 @@ body.in-battle .battle-action.battle-utility{min-height:42px;flex-direction:row!
 body.in-battle .battle-action.battle-primary{min-height:60px;flex-direction:row!important}
 body.in-battle .battle-notice{display:none!important}
 @media(max-width:600px){body.in-battle .battle-fullscreen-content{padding:18px 14px 160px}body.in-battle .battle-actions{padding:10px 14px max(14px,env(safe-area-inset-bottom))}body.in-battle .battle-action-groups{gap:7px}body.in-battle .battle-utility-buttons,body.in-battle .battle-primary-buttons{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}body.in-battle .battle-action.battle-utility{min-height:38px;padding:5px 3px;gap:4px;font-size:10px}body.in-battle .battle-action.battle-primary{min-height:54px;padding:7px 3px;gap:5px;font-size:11px}body.in-battle .battle-action.battle-utility .action-symbol{font-size:15px}body.in-battle .battle-action.battle-primary .action-symbol{font-size:18px}}
+
+
+/* Keep the battle scene aligned with Android's changing visible viewport. */
+html:has(body.in-battle), body.in-battle {
+  overscroll-behavior: none;
+}
+body.in-battle #battleScreen {
+  top: var(--battle-viewport-top, 0px);
+  bottom: auto;
+  height: var(--battle-viewport-height, 100dvh);
+  min-height: 0;
+}
