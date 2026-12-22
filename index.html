@@ -18,7 +18,7 @@
         <label class="field-label auth-password-label" for="authPassword">Пароль</label>
         <input id="authPassword" class="text-field" type="password" autocomplete="current-password" minlength="6" required placeholder="Минимум 6 символов">
         <div id="authError" class="error" role="alert"></div>
-        <div class="auth-actions"><button class="btn" type="submit">Войти</button><button class="btn secondary" type="button" id="registerButton">Создать аккаунт</button></div>
+        <div class="auth-actions"><button class="btn" type="submit">Войти</button><button class="btn secondary" type="button" id="registerButton">Создать аккаунт</button><button class="btn secondary" type="button" id="telegramLoginButton">Войти через Telegram</button></div>
       </form><p class="hint">Для регистрации используй действующую почту. Если подтверждение почты включено, Supabase пришлёт письмо.</p>
     </div>
   </section>
@@ -84,6 +84,8 @@
               <button class="nav-btn" data-view="skills">Навыки</button>
             </nav>
             <div class="side-divider"></div>
+            <button id="linkTelegramButton" class="nav-btn">Привязать Telegram</button>
+            <div id="telegramLinkStatus" class="hint" role="status"></div>
             <button id="logoutButton" class="nav-btn">Выйти из аккаунта</button>
           </aside>
           <section id="gameContentPanel" class="panel content-panel" aria-live="polite">
@@ -98,7 +100,8 @@
   </main>
 
 
+    <script defer src="https://telegram.org/js/telegram-web-app.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script defer src="js/app.js?v=10"></script>
+    <script defer src="js/app.js?v=11"></script>
 </body>
 </html>
