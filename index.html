@@ -85,16 +85,18 @@
               <button class="nav-btn" data-view="friends">Друзья</button>
               <button class="nav-btn" data-view="chat">Чат</button>
               <button class="nav-btn" data-view="skills">Навыки</button>
-              <button class="nav-btn" data-view="dungeon">Подземелье</button>
             </nav>
             <div class="side-divider"></div>
             <button id="logoutButton" class="nav-btn">Выйти из аккаунта</button>
           </aside>
-          <section class="panel content-panel" aria-live="polite">
+          <section id="gameContentPanel" class="panel content-panel" aria-live="polite">
             <div id="viewContent"></div>
           </section>
         </div>
       </div>
+    </section>
+    <section id="battleScreen" class="screen battle-fullscreen hidden">
+      <div class="battle-fullscreen-content"><div id="battleContent"></div></div>
     </section>
   </main>
 
