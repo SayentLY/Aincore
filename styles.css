@@ -581,3 +581,14 @@ body.in-battle .battle-notice { margin-top: 8px; }
   .battle-action.battle-primary { min-height: 56px; gap: 6px; font-size: 11px; }
   .battle-action.battle-primary .action-symbol { font-size: 19px; }
 }
+
+
+/* Battle layout: force the two action rows to stay horizontal on mobile. */
+body.in-battle .battle-actions{box-sizing:border-box;width:100%;min-height:0;padding:14px 18px max(18px,env(safe-area-inset-bottom))}
+body.in-battle .battle-action-groups{display:flex!important;flex-direction:column!important;width:100%!important;max-width:1100px;gap:8px}
+body.in-battle .battle-utility-buttons,body.in-battle .battle-primary-buttons{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-flow:row;width:100%!important;gap:8px}
+body.in-battle .battle-action{display:flex!important;width:100%!important;min-width:0;max-width:none;box-sizing:border-box;align-items:center;justify-content:center}
+body.in-battle .battle-action.battle-utility{min-height:42px;flex-direction:row!important}
+body.in-battle .battle-action.battle-primary{min-height:60px;flex-direction:row!important}
+body.in-battle .battle-notice{display:none!important}
+@media(max-width:600px){body.in-battle .battle-fullscreen-content{padding:18px 14px 160px}body.in-battle .battle-actions{padding:10px 14px max(14px,env(safe-area-inset-bottom))}body.in-battle .battle-action-groups{gap:7px}body.in-battle .battle-utility-buttons,body.in-battle .battle-primary-buttons{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}body.in-battle .battle-action.battle-utility{min-height:38px;padding:5px 3px;gap:4px;font-size:10px}body.in-battle .battle-action.battle-primary{min-height:54px;padding:7px 3px;gap:5px;font-size:11px}body.in-battle .battle-action.battle-utility .action-symbol{font-size:15px}body.in-battle .battle-action.battle-primary .action-symbol{font-size:18px}}
