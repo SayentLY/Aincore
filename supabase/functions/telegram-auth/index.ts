@@ -26,9 +26,8 @@ async function verifyTelegramInitData(initData: string, botToken: string) {
   if (!receivedHash) throw new Error("Missing Telegram signature");
 
   params.delete("hash");
-  params.delete("signature");
   const dataCheckString = [...params.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
 
