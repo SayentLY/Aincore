@@ -160,6 +160,22 @@ function showScreen(name) {
   document.body.classList.toggle("in-battle", name === "battle");
 }
 
+// Android browsers resize the visible viewport when their address bar appears.
+function syncBattleViewport() {
+  const viewport = window.visualViewport;
+  const height = viewport ? viewport.height : window.innerHeight;
+  const top = viewport ? viewport.offsetTop : 0;
+  document.documentElement.style.setProperty("--battle-viewport-height", Math.round(height) + "px");
+  document.documentElement.style.setProperty("--battle-viewport-top", Math.round(top) + "px");
+}
+syncBattleViewport();
+window.addEventListener("resize", syncBattleViewport, { passive: true });
+window.addEventListener("orientationchange", syncBattleViewport, { passive: true });
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", syncBattleViewport, { passive: true });
+  window.visualViewport.addEventListener("scroll", syncBattleViewport, { passive: true });
+}
+
 function startCreation() {
   document.getElementById("characterName").value = "";
   document.getElementById("createError").textContent = "";
@@ -717,6 +733,7 @@ async function initializeAuth() {
     if (event === "SIGNED_OUT") { currentUser = null; character = null; showScreen("auth"); }
   });
 }
+syncBattleViewport();
 window.__aincoreAppReady = true;
 if (typeof window.__aincoreSetDiagnostic === "function") {
   window.__aincoreSetDiagnostic("Игровой скрипт запущен. Можно проверять регистрацию и вход.");
