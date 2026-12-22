@@ -298,7 +298,6 @@ function renderView(view) {
       <h3 class="content-title">Специализация оружия</h3>
       <p class="content-subtitle">Выбери один класс оружия. У каждого класса будет собственный стиль боя и набор Sword Skills.</p>
       <div class="weapon-class-list">${weaponClassCards}</div>
-      <p class="notice" style="margin-top:16px">${character.weaponClass ? "Специализация выбрана. Система смены класса будет добавлена после определения её правил и времени ожидания." : "Пока можно выбрать начальную специализацию. Повторная смена класса ещё не подключена."}</p>
       <div class="rarity-panel"><small>Шкала редкости оружия</small><div class="rarity-list">${RARITIES.map((rarity, index) => `<span class="rarity-tier rarity-${rarity.toLowerCase()}">${rarity}</span>`).join("")}</div></div>
     `,
     dungeon: `
