@@ -297,6 +297,54 @@ function renderView(view) {
       <p class="notice" style="margin-top:16px">${character.weaponClass ? "Специализация выбрана. Система смены класса будет добавлена после определения её правил и времени ожидания." : "Пока можно выбрать начальную специализацию. Повторная смена класса ещё не подключена."}</p>
       <div class="rarity-panel"><small>Шкала редкости оружия</small><div class="rarity-list">${RARITIES.map((rarity, index) => `<span class="rarity-tier rarity-${rarity.toLowerCase()}">${rarity}</span>`).join("")}</div></div>
     `,
+    dungeon: `
+      <div class="battle-screen">
+        <div class="battle-heading">
+          <div><div class="eyebrow">Dungeon encounter</div><h3 class="content-title">Подземелье</h3></div>
+          <span class="battle-round">Макет боевого экрана</span>
+        </div>
+        <div class="battle-arena">
+          <section class="battle-side battle-enemies">
+            <div class="battle-side-heading"><span>Противники</span><small>До 5 монстров</small></div>
+            <div class="battle-units enemy-units">
+              ${["Пещерный гоблин","Лесной волк","Скелет-воин"].map((name,i)=>`
+                <article class="battle-unit enemy-unit">
+                  <div class="battle-avatar enemy-avatar">${["G","W","S"][i]}</div>
+                  <strong>${name}</strong>
+                  <small>Монстр · параметры TBD</small>
+                  <div class="battle-hp"><span></span></div>
+                  <small class="battle-hp-label">HP не задано</small>
+                </article>`).join("")}
+            </div>
+          </section>
+          <div class="battle-divider"><span>VS</span></div>
+          <section class="battle-side battle-allies">
+            <div class="battle-side-heading"><span>Отряд</span><small>До 5 игроков</small></div>
+            <div class="battle-units ally-units">
+              ${(character.party?.members?.length ? character.party.members : [{id:currentUser.id,name:character.name,level:character.level}]).slice(0,5).map((member,i)=>`
+                <article class="battle-unit ally-unit ${member.id===currentUser.id?"is-self":""}">
+                  <div class="battle-avatar ally-avatar">${escapeHtml(member.name.slice(0,1).toUpperCase())}</div>
+                  <strong>${escapeHtml(member.name)}</strong>
+                  <small>Уровень ${member.level}${member.id===currentUser.id?" · Вы":""}</small>
+                  <div class="battle-hp"><span></span></div>
+                  <small class="battle-hp-label">HP не задано</small>
+                </article>`).join("")}
+            </div>
+          </section>
+        </div>
+        <section class="battle-actions">
+          <div class="battle-actions-heading"><div><strong>Твои действия</strong><small>Один ход — одно действие</small></div><span class="battle-turn-state">Ожидание боя</span></div>
+          <div class="battle-action-buttons">
+            <button class="battle-action" disabled><span class="action-symbol">⚔</span><span>Атака</span></button>
+            <button class="battle-action" disabled><span class="action-symbol">✦</span><span>Навык</span></button>
+            <button class="battle-action" disabled><span class="action-symbol">✚</span><span>Зелье</span></button>
+            <button class="battle-action" disabled><span class="action-symbol">◆</span><span>Камень</span></button>
+            <button class="battle-action" disabled><span class="action-symbol">◈</span><span>Защита</span></button>
+          </div>
+          <p class="battle-notice">Это первый макет расположения. Бой ещё не запущен; HP, эффекты, цели и действия будут подключены на следующих этапах.</p>
+        </section>
+      </div>
+    `,
     party: `
       <h3 class="content-title">Отряд</h3><p class="content-subtitle">Совместные приключения и управление составом.</p>
       ${party?`<div class="party-summary"><strong>Отряд создан</strong><span>${party.members.length} участник(ов)</span></div><div class="party-member-list">${partyMembers}</div>
