@@ -215,6 +215,8 @@
     calculateBaseAttackDamage,
     calculateRapierHitChance,
     resolveRapierHit,
+    calculateRapierCriticalChance,
+    resolveRapierCritical,
     rapierSkills: RAPIER_SKILLS,
     calculateRapierSkillDamage
   });
