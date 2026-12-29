@@ -242,7 +242,7 @@ function renderView(view) {
     return `
       <div class="weapon-class-card ${selected ? "selected" : ""}">
         <div><strong>${name}</strong><small>${selected ? "Текущая специализация" : "Класс оружия"}</small></div>
-        <button class="small-btn class-select-btn" data-weapon-class="${escapeHtml(name)}" ${selected || character.weaponClass ? "disabled" : ""}>${selected ? "Выбрано" : "Выбрать"}</button>
+        <button class="small-btn class-select-btn" data-weapon-class="${escapeHtml(name)}" ${selected || character.weaponClass ? "disabled" : ""}>${selected ? "Выбрано" : character.weaponClass ? "Недоступно" : "Выбрать класс"}</button>
       </div>
     `;
   }).join("");
@@ -304,6 +304,12 @@ function renderView(view) {
         <div class="info-card"><small>Класс оружия</small><strong>${character.weaponClass || "Не выбран"}</strong></div>
         <div class="info-card"><small>Экипированное оружие</small><strong>${equippedWeapon ? escapeHtml(equippedWeapon.name) : "Нет"}</strong></div>
       </div>
+      ${!character.weaponClass ? `
+        <div class="dungeon-entry-card class-choice-prompt">
+          <div><strong>Выбери класс оружия</strong><p>Это твоя основная боевая специализация. После выбора сменить её обычным способом будет нельзя.</p></div>
+          <button class="btn" data-open-weapon>Выбрать класс</button>
+        </div>
+      ` : ""}
       <div class="dungeon-entry-card">
         <div><strong>Готов отправиться в подземелье?</strong><p>Бой откроется на отдельном полноэкранном экране.</p></div>
         <button class="btn" data-enter-dungeon>Войти в подземелье</button>
@@ -317,7 +323,8 @@ function renderView(view) {
     `,
     weapon: `
       <h3 class="content-title">Специализация оружия</h3>
-      <p class="content-subtitle">Выбери один класс оружия. У каждого класса будет собственный стиль боя и набор Sword Skills.</p>
+      <p class="content-subtitle">Выбери один класс оружия. Это постоянная специализация персонажа, определяющая его боевой стиль и навыки.</p>
+      ${character.weaponClass ? `<div class="notice">Твоя специализация: <strong>${escapeHtml(character.weaponClass)}</strong>. Обычная смена класса не предусмотрена.</div>` : `<div class="notice">Класс ещё не выбран. Нажми «Выбрать класс» рядом с понравившимся оружием.</div>`}
       <div class="weapon-class-list">${weaponClassCards}</div>
       <div class="rarity-panel"><small>Шкала редкости оружия</small><div class="rarity-list">${RARITIES.map((rarity, index) => `<span class="rarity-tier rarity-${rarity.toLowerCase()}">${rarity}</span>`).join("")}</div></div>
     `,
@@ -555,6 +562,10 @@ document.getElementById("viewContent").addEventListener("submit", event => {
   }
 });
 document.getElementById("viewContent").addEventListener("click", event => {
+  if (event.target.closest("[data-open-weapon]")) {
+    renderView("weapon");
+    return;
+  }
   if (event.target.closest("[data-enter-dungeon]")) {
     document.getElementById("battleContent").appendChild(document.getElementById("viewContent"));
     showScreen("battle");
