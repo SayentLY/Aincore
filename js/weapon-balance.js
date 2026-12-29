@@ -29,18 +29,37 @@
     Object.freeze({ id: "rapier_flurry", name: "Шквал рапиры", type: "area", damageMultiplier: 0.65, cooldownTurns: 3, description: "Серия быстрых выпадов по всем живым противникам.", targetLimit: 5 })
   ]);
 
-  // Базовый урон до проверки попадания, брони и критического удара.
+  // Базовый урон обычной атаки: эффективный урон оружия + Сила × 2.
+  // Проверка попадания, защита цели и критический удар применяются отдельно.
+  function calculateBaseAttackDamage(character, weapon) {
+    const weaponStats = getRapierStats(character, weapon);
+    if (!weaponStats) return null;
+
+    const rawStrength = Number(character.stats && character.stats.strength) || 1;
+    const effectiveStrength = Math.max(1, rawStrength + RAPIER_CLASS_BONUSES.strength);
+    const strengthBonus = effectiveStrength * 2;
+    const weaponDamage = weaponStats.effective.damage;
+
+    return {
+      weaponClass: RAPier_CLASS,
+      weaponDamage,
+      effectiveStrength,
+      strengthBonus,
+      damage: Math.max(1, Math.floor(weaponDamage + strengthBonus))
+    };
+  }
+
+  // Урон навыка считается от той же базы, что и обычная атака.
   function calculateRapierSkillDamage(character, weapon, skillId) {
     const skill = RAPIER_SKILLS.find(entry => entry.id === skillId);
     if (!skill) return null;
-    const weaponStats = getRapierStats(character, weapon);
-    if (!weaponStats) return null;
-    const strength = Math.max(1, Number(character.stats && character.stats.strength) || 1);
-    const normalDamage = weaponStats.effective.damage + strength * 2;
+    const baseAttack = calculateBaseAttackDamage(character, weapon);
+    if (!baseAttack) return null;
+
     return {
       skillId: skill.id,
       multiplier: skill.damageMultiplier,
-      damagePerTarget: Math.max(1, Math.floor(normalDamage * skill.damageMultiplier)),
+      damagePerTarget: Math.max(1, Math.floor(baseAttack.damage * skill.damageMultiplier)),
       targetLimit: skill.targetLimit,
       cooldownTurns: skill.cooldownTurns
     };
@@ -102,6 +121,7 @@
     getLevelEfficiency,
     getAttributeEfficiency,
     getRapierStats,
+    calculateBaseAttackDamage,
     rapierSkills: RAPIER_SKILLS,
     calculateRapierSkillDamage
   });
