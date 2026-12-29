@@ -49,6 +49,55 @@
     };
   }
 
+  // Шанс попадания: базовые 85% + точность атакующего × 0,25%
+  // + точность оружия × 0,25% - ловкость цели × 0,2%.
+  // Итог ограничен диапазоном 5–99%, чтобы попадание и промах
+  // оставались возможны при любых характеристиках.
+  function calculateRapierHitChance(attacker, weapon, defender) {
+    if (!attacker || !defender || !weapon || weapon.weaponClass !== RAPier_CLASS) return null;
+
+    const attackerStats = attacker.stats || {};
+    const defenderStats = defender.stats || {};
+    const weaponStats = getRapierStats(attacker, weapon);
+    if (!weaponStats) return null;
+
+    const attackerClassAgility = attacker.weaponClass === RAPier_CLASS ? RAPIER_CLASS_BONUSES.agility : 0;
+    const attackerClassAccuracy = attacker.weaponClass === RAPier_CLASS ? RAPIER_CLASS_BONUSES.accuracy : 0;
+    const defenderClassAgility = defender.weaponClass === RAPier_CLASS ? RAPIER_CLASS_BONUSES.agility : 0;
+
+    const accuracy = Math.max(1, Number(attackerStats.accuracy) || 1) + attackerClassAccuracy;
+    const weaponAccuracy = weaponStats.effective.accuracy;
+    const agility = Math.max(1, Number(defenderStats.agility) || 1) + defenderClassAgility;
+
+    const baseChance = 85;
+    const accuracyContribution = (accuracy + weaponAccuracy) * 0.25;
+    const evasionContribution = agility * 0.2;
+    const chance = clamp(baseChance + accuracyContribution - evasionContribution, 5, 99);
+
+    return {
+      hitChance: Number(chance.toFixed(2)),
+      baseChance,
+      accuracy,
+      weaponAccuracy,
+      agility,
+      accuracyContribution: Number(accuracyContribution.toFixed(2)),
+      evasionContribution: Number(evasionContribution.toFixed(2))
+    };
+  }
+
+  // randomValue нужен для воспроизводимых проверок; в игре можно не передавать.
+  function resolveRapierHit(attacker, weapon, defender, randomValue = Math.random()) {
+    const calculation = calculateRapierHitChance(attacker, weapon, defender);
+    if (!calculation) return null;
+    const roll = clamp(Number(randomValue) || 0, 0, 0.999999);
+    const rollPercent = roll * 100;
+    return {
+      ...calculation,
+      roll: Number(rollPercent.toFixed(2)),
+      hit: rollPercent < calculation.hitChance
+    };
+  }
+
   // Урон навыка считается от той же базы, что и обычная атака.
   function calculateRapierSkillDamage(character, weapon, skillId) {
     const skill = RAPIER_SKILLS.find(entry => entry.id === skillId);
@@ -122,6 +171,8 @@
     getAttributeEfficiency,
     getRapierStats,
     calculateBaseAttackDamage,
+    calculateRapierHitChance,
+    resolveRapierHit,
     rapierSkills: RAPIER_SKILLS,
     calculateRapierSkillDamage
   });
