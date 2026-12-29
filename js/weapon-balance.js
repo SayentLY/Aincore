@@ -98,6 +98,48 @@
     };
   }
 
+  // Шанс критического удара: 5% + характеристика Критический × 0,3%
+  // + критический бонус оружия × 0,5%. Ограничение — 50%.
+  function calculateRapierCriticalChance(character, weapon) {
+    if (!character || !weapon || weapon.weaponClass !== RAPier_CLASS) return null;
+
+    const stats = character.stats || {};
+    const weaponStats = getRapierStats(character, weapon);
+    if (!weaponStats) return null;
+
+    const classCritical = character.weaponClass === RAPier_CLASS ? RAPIER_CLASS_BONUSES.critical : 0;
+    const critical = Math.max(1, Number(stats.critical) || 1) + classCritical;
+    const weaponCritical = weaponStats.effective.critical;
+    const characterContribution = critical * 0.3;
+    const weaponContribution = weaponCritical * 0.5;
+    const chance = clamp(5 + characterContribution + weaponContribution, 0, 50);
+
+    return {
+      criticalChance: Number(chance.toFixed(2)),
+      baseChance: 5,
+      critical,
+      weaponCritical,
+      characterContribution: Number(characterContribution.toFixed(2)),
+      weaponContribution: Number(weaponContribution.toFixed(2)),
+      criticalMultiplier: 1.5
+    };
+  }
+
+  // randomValue можно передать для тестирования; без него используется случайный бросок.
+  function resolveRapierCritical(character, weapon, baseDamage, randomValue = Math.random()) {
+    const calculation = calculateRapierCriticalChance(character, weapon);
+    if (!calculation) return null;
+    const roll = clamp(Number(randomValue) || 0, 0, 0.999999) * 100;
+    const criticalHit = roll < calculation.criticalChance;
+    return {
+      ...calculation,
+      roll: Number(roll.toFixed(2)),
+      criticalHit,
+      baseDamage: Math.max(1, Math.floor(Number(baseDamage) || 1)),
+      finalDamage: Math.max(1, Math.floor((Number(baseDamage) || 1) * (criticalHit ? calculation.criticalMultiplier : 1)))
+    };
+  }
+
   // Урон навыка считается от той же базы, что и обычная атака.
   function calculateRapierSkillDamage(character, weapon, skillId) {
     const skill = RAPIER_SKILLS.find(entry => entry.id === skillId);
