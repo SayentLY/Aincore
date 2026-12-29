@@ -394,11 +394,24 @@ function renderView(view) {
     `,
     skills: `
       <h3 class="content-title">Навыки</h3>
-      <p class="content-subtitle">Навыки персонажа и Sword Skills выбранного класса.</p>
-      <div class="empty-state">
-        <strong>${character.weaponClass ? character.weaponClass : "Класс оружия не выбран"}</strong>
-        <p>${character.weaponClass ? "Для этого класса пока нет открытых навыков." : "Сначала выбери специализацию оружия. После этого здесь появятся связанные с ней навыки."}</p>
-      </div>
+      <p class="content-subtitle">Sword Skills выбранного класса оружия.</p>
+      ${character.weaponClass === "Рапира" ? (window.AINCORE_WEAPON_BALANCE.rapierSkills || []).map(skill => `
+        <article class="info-card rapier-skill-card">
+          <div class="skill-card-heading"><strong>${escapeHtml(skill.name)}</strong><span>${skill.type === "area" ? "Массовый навык" : "Одна цель"}</span></div>
+          <p>${escapeHtml(skill.description)}</p>
+          <div class="skill-card-stats">
+            <span>Урон: ×${skill.damageMultiplier.toFixed(2)}</span>
+            <span>Целей: ${skill.targetLimit}</span>
+            <span>${skill.cooldownTurns ? "Перезарядка: " + skill.cooldownTurns + " хода" : "Без перезарядки"}</span>
+          </div>
+          <small>${skill.cooldownTurns ? "После применения навык снова станет доступен после трёх следующих ходов персонажа." : "Можно использовать в каждый свой ход."}</small>
+        </article>
+      `).join("") : `
+        <div class="empty-state">
+          <strong>${character.weaponClass ? escapeHtml(character.weaponClass) : "Класс оружия не выбран"}</strong>
+          <p>${character.weaponClass ? "Навыки этого класса будут добавлены отдельно." : "Сначала выбери специализацию оружия."}</p>
+        </div>
+      `}
     `,
     inventory: `
       <h3 class="content-title">Инвентарь</h3>
