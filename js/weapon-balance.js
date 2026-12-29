@@ -140,6 +140,36 @@
     };
   }
 
+  // Защита снижает урон на 0,35% за единицу Защиты (максимум 60%).
+  // Пробивание игнорирует до 50% этого снижения: 0,5% за единицу характеристики.
+  function calculateRapierDefense(attacker, weapon, defender, incomingDamage) {
+    if (!attacker || !defender || !weapon || weapon.weaponClass !== RAPier_CLASS) return null;
+
+    const weaponStats = getRapierStats(attacker, weapon);
+    if (!weaponStats) return null;
+
+    const attackerStats = attacker.stats || {};
+    const defenderStats = defender.stats || {};
+    const attackerClassPiercing = attacker.weaponClass === RAPier_CLASS ? RAPIER_CLASS_BONUSES.piercing : 0;
+    const defense = Math.max(0, Number(defenderStats.defense) || 0);
+    const piercing = Math.max(0, Number(attackerStats.piercing) || 0) + attackerClassPiercing + weaponStats.effective.piercing;
+    const defenseReduction = clamp(defense * 0.35, 0, 60);
+    const armorIgnored = clamp(piercing * 0.5, 0, 50);
+    const effectiveReduction = defenseReduction * (1 - armorIgnored / 100);
+    const damage = Math.max(1, Number(incomingDamage) || 1);
+    const finalDamage = Math.max(1, Math.floor(damage * (1 - effectiveReduction / 100)));
+
+    return {
+      incomingDamage: Math.floor(damage),
+      defenderDefense: defense,
+      attackerPiercing: Number(piercing.toFixed(2)),
+      defenseReduction: Number(defenseReduction.toFixed(2)),
+      armorIgnored: Number(armorIgnored.toFixed(2)),
+      effectiveReduction: Number(effectiveReduction.toFixed(2)),
+      finalDamage
+    };
+  }
+
   // Урон навыка считается от той же базы, что и обычная атака.
   function calculateRapierSkillDamage(character, weapon, skillId) {
     const skill = RAPIER_SKILLS.find(entry => entry.id === skillId);
@@ -217,6 +247,7 @@
     resolveRapierHit,
     calculateRapierCriticalChance,
     resolveRapierCritical,
+    calculateRapierDefense,
     rapierSkills: RAPIER_SKILLS,
     calculateRapierSkillDamage
   });
