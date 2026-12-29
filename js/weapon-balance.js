@@ -24,6 +24,28 @@
     SSS: { damage: 52, accuracy: 12, critical: 7, piercing: 6, requiredStat: 50 }
   });
 
+  const RAPIER_SKILLS = Object.freeze([
+    Object.freeze({ id: "rapier_thrust", name: "Укол", type: "single", damageMultiplier: 1.8, cooldownTurns: 0, description: "Точный усиленный выпад по одной выбранной цели.", targetLimit: 1 }),
+    Object.freeze({ id: "rapier_flurry", name: "Шквал рапиры", type: "area", damageMultiplier: 0.65, cooldownTurns: 3, description: "Серия быстрых выпадов по всем живым противникам.", targetLimit: 5 })
+  ]);
+
+  // Базовый урон до проверки попадания, брони и критического удара.
+  function calculateRapierSkillDamage(character, weapon, skillId) {
+    const skill = RAPIER_SKILLS.find(entry => entry.id === skillId);
+    if (!skill) return null;
+    const weaponStats = getRapierStats(character, weapon);
+    if (!weaponStats) return null;
+    const strength = Math.max(1, Number(character.stats && character.stats.strength) || 1);
+    const normalDamage = weaponStats.effective.damage + strength * 2;
+    return {
+      skillId: skill.id,
+      multiplier: skill.damageMultiplier,
+      damagePerTarget: Math.max(1, Math.floor(normalDamage * skill.damageMultiplier)),
+      targetLimit: skill.targetLimit,
+      cooldownTurns: skill.cooldownTurns
+    };
+  }
+
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
   }
@@ -79,6 +101,8 @@
     rapierByRarity: RAPIER_BY_RARITY,
     getLevelEfficiency,
     getAttributeEfficiency,
-    getRapierStats
+    getRapierStats,
+    rapierSkills: RAPIER_SKILLS,
+    calculateRapierSkillDamage
   });
 })();
